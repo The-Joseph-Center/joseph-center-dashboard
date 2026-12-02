@@ -19,6 +19,7 @@
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
   CAMPAIGN_VARIANTS, blankCampaign, reviewCampaign, variantSpec,
@@ -148,4 +149,7 @@ ON CONFLICT(slug) DO UPDATE SET
   console.log('Review: nothing outstanding on any version.');
 }
 
-main();
+// Only when run directly. `draft-giving-tuesday-correction.ts` imports
+// CAMPAIGN from here for the copy, and an unguarded call would rewrite every
+// file in the output folder as a side effect of that import.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
