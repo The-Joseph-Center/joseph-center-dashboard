@@ -31,6 +31,7 @@ import {
   ChevronRight,
   ShieldCheck,
   ListChecks,
+  Landmark,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -92,6 +93,7 @@ const ALL_NAV: NavItem[] = [
   { to: '/forms', label: 'Seasonal forms', icon: ClipboardList, capability: 'formsAdmin' },
   { to: '/letters', label: 'Letters', icon: Mail, capability: 'letterQueue' },
   { to: '/giving', label: 'Year-end giving', icon: HandCoins, capability: 'taxData' },
+  { to: '/giving/other', label: 'Other giving', icon: Landmark, capability: 'taxData' },
   { to: '/banner', label: 'Site banner', icon: Megaphone, capability: 'banners' },
   { to: '/blog', label: 'Blog', icon: PenLine, capability: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter' },

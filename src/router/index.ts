@@ -15,6 +15,7 @@ const SubmissionsPage = () => import('@/pages/SubmissionsPage.vue');
 const FormsAdminPage = () => import('@/pages/FormsAdminPage.vue');
 const LetterQueuePage = () => import('@/pages/LetterQueuePage.vue');
 const TaxDataPage = () => import('@/pages/TaxDataPage.vue');
+const OtherGivingPage = () => import('@/pages/OtherGivingPage.vue');
 const BannerPage = () => import('@/pages/BannerPage.vue');
 const BlogEditorPage = () => import('@/pages/BlogEditorPage.vue');
 const NewsletterPage = () => import('@/pages/NewsletterPage.vue');
@@ -34,6 +35,10 @@ const routes = [
   { path: '/forms', name: 'Forms', component: FormsAdminPage, meta: { capability: 'formsAdmin' } },
   { path: '/letters', name: 'Letters', component: LetterQueuePage, meta: { capability: 'letterQueue' } },
   { path: '/giving', name: 'Giving', component: TaxDataPage, meta: { capability: 'taxData' } },
+  // Same capability as /giving on purpose: this is the same money, arriving
+  // somewhere Stripe cannot see. Anyone trusted with the year-end totals needs
+  // the channel that is missing from them.
+  { path: '/giving/other', name: 'OtherGiving', component: OtherGivingPage, meta: { capability: 'taxData' } },
   { path: '/banner', name: 'Banner', component: BannerPage, meta: { capability: 'banners' } },
   { path: '/blog', name: 'Blog', component: BlogEditorPage, meta: { capability: 'content' } },
   { path: '/newsletter', name: 'Newsletter', component: NewsletterPage, meta: { capability: 'newsletter' } },
