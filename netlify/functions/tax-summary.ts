@@ -1,6 +1,10 @@
 import Stripe from 'stripe';
 import { requireCapability, denial } from './_lib/verify-okta';
 import { JSON_HEADERS } from './_lib/http';
+import { turso } from './_lib/staff-directory';
+import {
+  fetchExternalGifts, totalsBySource, aggregateExternalDonors, EXTERNAL_SOURCES,
+} from './_lib/external-gifts';
 
 /**
  * Year-end giving: what each donor gave, and what the organization received.
@@ -8,8 +12,22 @@ import { JSON_HEADERS } from './_lib/http';
  * Read from Stripe rather than the Turso `donations` table, because Turso only
  * holds gifts made through the current on-site flow. The nine Harness-era
  * recurring donors have no rows there at all, and their gifts are real money
- * that belongs on both an acknowledgment letter and the 990. Stripe is the
- * complete record; Turso is the part of it this site created.
+ * that belongs on both an acknowledgment letter and the 990. Within website
+ * giving, Stripe is the complete record and Turso is the part of it this site
+ * created.
+ *
+ * Website giving is NOT all of the organization's giving. A separate Colorado
+ * Gives account receives gifts this Stripe account never sees — through late
+ * 2026, more than the website raised on Giving Tuesday, and with no ask behind
+ * them. Nothing in this file, reports.ts, _lib/report.ts or the /giving page
+ * counts them. Two consequences, and the second is the one that bites:
+ *
+ *   1. Totals here understate what the organization received.
+ *   2. A donor who gave only through Colorado Gives does not appear in this
+ *      export at all, so Mona's letter never reaches them. Community First
+ *      Foundation receipts those gifts itself, so this is a relationship gap
+ *      rather than a compliance one — but it is invisible from inside the tool,
+ *      which is why it is written down here.
  *
  * Every charge in this account is a gift — checked, not assumed. The
  * descriptions span "(no description)", "Subscription update", "Harness Custom
@@ -51,6 +69,21 @@ interface DonorRow {
   address: string; city: string; state: string; zip: string;
   gifts: number; totalCents: number; refundedCents: number;
   firstGift: number; lastGift: number; recurring: boolean;
+}
+
+/**
+ * A donor row with the channel their gift arrived through.
+ *
+ * The letter export carries this because the two channels need different
+ * letters. A website donor's gift was received by The Joseph Center, which is
+ * the body that has to acknowledge it. A Colorado Gives donor's gift was
+ * received and receipted by Community First Foundation, so Mona's letter is a
+ * thank-you rather than a tax document -- and writing the wrong one of those is
+ * a mistake no spreadsheet would catch.
+ */
+interface LetterRow extends DonorRow {
+  channel: string;
+  external: boolean;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -152,24 +185,81 @@ export async function handler(event: {
     const rows = [...donors.values()].sort((a, b) => b.totalCents - a.totalCents);
     const needsLetter = rows.filter((r) => r.totalCents >= ACKNOWLEDGMENT_THRESHOLD_CENTS);
 
+    // Giving that never touched this Stripe account -- Colorado Gives, cash,
+    // checks. Imported by hand from the platform's own export, because no
+    // automated feed is on offer.
+    //
+    // Deliberately a separate list rather than merged into `rows`, even where
+    // the same email appears in both. Merging would assert that this dashboard
+    // knows the two are one person and holds their whole giving history, and it
+    // holds neither claim honestly. Two labelled rows tell Mona "they also gave
+    // through Colorado Gives", which is the true and useful statement.
+    //
+    // Never allowed to break the page: if the ledger is unreachable, or the
+    // migration has not been run, the Stripe figures are still worth having.
+    // What is NOT acceptable is quietly presenting them as the whole picture,
+    // so the response carries `externalAvailable` and the page says so.
+    let externalGifts: Awaited<ReturnType<typeof fetchExternalGifts>> = [];
+    let externalAvailable = true;
+    try {
+      externalGifts = await fetchExternalGifts(turso(), { start, end });
+    } catch (err) {
+      console.error('tax-summary: could not read external gifts', err);
+      externalAvailable = false;
+    }
+
+    const channels = totalsBySource(externalGifts, year);
+    const externalRows: LetterRow[] = aggregateExternalDonors(externalGifts).map((d) => ({
+      key: d.key,
+      name: d.name,
+      email: d.email,
+      address: d.address,
+      city: d.city,
+      state: d.state,
+      zip: d.zip,
+      gifts: d.gifts,
+      totalCents: d.totalCents,
+      refundedCents: 0,
+      firstGift: d.firstGift,
+      lastGift: d.lastGift,
+      recurring: d.recurring,
+      channel: EXTERNAL_SOURCES[d.source] ?? d.source,
+      external: true,
+    }));
+
+    const websiteRows: LetterRow[] = rows.map((r) => ({ ...r, channel: 'Website', external: false }));
+    const externalGrossCents = channels.reduce((t, c) => t + c.grossCents, 0);
+    const externalGiftCount = channels.reduce((t, c) => t + c.gifts, 0);
+
     if (q.format === 'csv') {
       const esc = (v: unknown) => {
         const s = v == null ? '' : String(v);
         return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
       };
-      // 'threshold' narrows to the IRS-required subset; anything else is the
-      // full list, because the full list is the letter list.
-      const wanted = q.scope === 'threshold' ? needsLetter : rows;
+      // 'threshold' narrows to the IRS-required subset, which is website
+      // giving only -- a gift made through Colorado Gives is receipted by
+      // Community First Foundation, so it is not ours to acknowledge and
+      // listing it under "IRS acknowledgment required" would be wrong.
+      //
+      // Anything else is the full list, because the full list is the LETTER
+      // list, and the whole reason the channel column exists is that a donor
+      // who gave only through Colorado Gives was missing from it.
+      const wanted: LetterRow[] = q.scope === 'threshold'
+        ? websiteRows.filter((r) => r.totalCents >= ACKNOWLEDGMENT_THRESHOLD_CENTS)
+        : [...websiteRows, ...externalRows].sort((a, b) => b.totalCents - a.totalCents);
       const csv = [
-        ['Name', 'Email', 'Address', 'City', 'State', 'ZIP', 'Gifts', 'Total',
+        ['Channel', 'Name', 'Email', 'Address', 'City', 'State', 'ZIP', 'Gifts', 'Total',
          'First gift', 'Last gift', 'Recurring', 'IRS acknowledgment required'].join(','),
         ...wanted.map((r) => [
+          r.channel,
           r.name, r.email, r.address, r.city, r.state, r.zip, r.gifts,
           (r.totalCents / 100).toFixed(2),
           new Date(r.firstGift * 1000).toISOString().slice(0, 10),
           new Date(r.lastGift * 1000).toISOString().slice(0, 10),
           r.recurring ? 'Yes' : 'No',
-          r.totalCents >= ACKNOWLEDGMENT_THRESHOLD_CENTS ? 'Yes' : 'No',
+          r.external
+            ? 'No \u2014 receipted by the giving platform'
+            : r.totalCents >= ACKNOWLEDGMENT_THRESHOLD_CENTS ? 'Yes' : 'No',
         ].map(esc).join(',')),
       ].join('\n');
       return {
@@ -199,6 +289,16 @@ export async function handler(event: {
         donors: rows,
         needsLetterCount: needsLetter.length,
         thresholdCents: ACKNOWLEDGMENT_THRESHOLD_CENTS,
+        // `org` above is the WEBSITE. These are the channels it cannot see, kept
+        // apart rather than folded in, so no figure on the page is a blend of a
+        // live Stripe read and a hand-uploaded copy without saying so.
+        externalAvailable,
+        channels,
+        externalDonors: externalRows,
+        allChannels: {
+          grossCents: grossCents + externalGrossCents,
+          gifts: gifts + externalGiftCount,
+        },
       }),
     };
   } catch (err) {

@@ -9,6 +9,14 @@ import { apiFetch } from '@/lib/api';
 // Read from Stripe rather than our own donations table, because that table only
 // holds gifts made through the current on-site flow — the Harness-era recurring
 // donors have no rows in it, and their gifts are real money.
+//
+// Stripe is the website, and the website is not the organization. Gifts given
+// through Colorado Gives arrive in an account nothing here can see, so every
+// figure below is labelled by channel rather than presented as a total. The
+// combined figure is shown beside it, and the page says plainly when a channel
+// has nothing recorded — because the previous version of this page said
+// "Total received" over a website-only number, and that is the kind of figure
+// that ends up on a filing.
 
 interface Donor {
   key: string; name: string; email: string;
@@ -21,6 +29,11 @@ interface Org {
   averageCents: number; largestCents: number;
   recurringCents: number; oneTimeCents: number; byMonth: number[];
 }
+interface Channel {
+  source: string; gifts: number; grossCents: number; netCents: number | null;
+  donors: number; recurringCents: number; lastImportedAt: number | null; byMonth: number[];
+}
+interface AllChannels { grossCents: number; gifts: number; }
 
 const year = ref<number | null>(null);
 const years = ref<number[]>([]);
@@ -31,6 +44,17 @@ const needsLetterCount = ref(0);
 const loading = ref(true);
 const error = ref('');
 const exporting = ref('');
+
+const channels = ref<Channel[]>([]);
+const allChannels = ref<AllChannels | null>(null);
+const externalAvailable = ref(true);
+const externalDonorCount = ref(0);
+const CHANNEL_LABELS: Record<string, string> = {
+  'colorado-gives': 'Colorado Gives',
+  offline: 'Cash, checks and in-kind',
+};
+const channelLabel = (s: string) => CHANNEL_LABELS[s] ?? s;
+const otherGrossCents = computed(() => channels.value.reduce((t, c) => t + c.grossCents, 0));
 
 const search = ref('');
 const show = ref<'all' | 'irs' | 'noaddress'>('all');
@@ -60,6 +84,10 @@ async function load() {
     const d = await res.json();
     year.value = d.year; years.value = d.years; org.value = d.org; donors.value = d.donors;
     threshold.value = d.thresholdCents; needsLetterCount.value = d.needsLetterCount;
+    channels.value = d.channels ?? [];
+    allChannels.value = d.allChannels ?? null;
+    externalAvailable.value = d.externalAvailable !== false;
+    externalDonorCount.value = (d.externalDonors ?? []).length;
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not load giving totals.';
   } finally {
@@ -111,12 +139,29 @@ async function exportCsv(scope: 'all' | 'threshold') {
         </div>
       </div>
 
-      <!-- The 990 figures -->
+      <!-- The 990 figures, for website giving only.
+           Every number here comes from Stripe, so none of them include the
+           separate Colorado Gives account. Said plainly in the sub-labels
+           rather than left to be inferred: a figure labeled "total received"
+           that is short by a whole channel is the kind of thing that ends up
+           on a filing. -->
       <div class="stats">
         <div class="stat stat--lead">
-          <p class="stat__label">Total received</p>
+          <p class="stat__label">Received through the website</p>
           <p class="stat__value">{{ money(org.grossCents) }}</p>
-          <p class="stat__sub">net of refunds</p>
+          <p class="stat__sub">Stripe, net of refunds</p>
+        </div>
+        <!-- The combined figure, shown only when another channel actually has
+             something recorded. A tile reading "all channels" over the same
+             number as the website would be worse than no tile: it would look
+             like confirmation that the website is everything. -->
+        <div v-if="allChannels && otherGrossCents > 0" class="stat stat--lead">
+          <p class="stat__label">All channels</p>
+          <p class="stat__value">{{ money(allChannels.grossCents) }}</p>
+          <p class="stat__sub">
+            + {{ money(otherGrossCents) }} from
+            {{ channels.map((c) => channelLabel(c.source)).join(', ') }}
+          </p>
         </div>
         <div class="stat"><p class="stat__label">Gifts</p><p class="stat__value">{{ org.gifts.toLocaleString() }}</p></div>
         <div class="stat"><p class="stat__label">Donors</p><p class="stat__value">{{ org.donorCount.toLocaleString() }}</p></div>
@@ -135,6 +180,31 @@ async function exportCsv(scope: 'all' | 'threshold') {
           <p class="stat__sub">{{ money(org.oneTimeCents) }} one-time</p>
         </div>
       </div>
+
+      <!-- Said on the page rather than left to be remembered.
+           The figures above are a Stripe read; Colorado Gives is an account
+           Stripe cannot see, and a donor who gave only there is missing from
+           the letter list below with nothing to indicate it. -->
+      <p v-if="!externalAvailable" class="channels channels--warn">
+        Giving from other channels could not be read, so the figures above are the
+        website only. Colorado Gives gifts are not included.
+      </p>
+      <p v-else-if="!channels.length" class="channels channels--warn">
+        <strong>Website giving only.</strong> Nothing has been recorded for {{ year }} from
+        Colorado Gives, cash or checks, so these totals are short by whatever those
+        channels brought in — and a donor who gave only through Colorado Gives is
+        missing from the letter list below.
+        <RouterLink to="/giving/other">Record other giving →</RouterLink>
+      </p>
+      <p v-else class="channels">
+        Includes {{ money(otherGrossCents) }} from
+        {{ channels.map((c) => channelLabel(c.source)).join(', ') }}
+        ({{ externalDonorCount }} donor{{ externalDonorCount === 1 ? '' : 's' }}),
+        recorded by hand from each platform's own export.
+        The donor table below is website giving; the letter-list download has both,
+        with a channel column.
+        <RouterLink to="/giving/other">Manage other giving →</RouterLink>
+      </p>
 
       <section class="widget block">
         <h2 class="block__title">By month</h2>
@@ -266,6 +336,11 @@ async function exportCsv(scope: 'all' | 'threshold') {
 .flag { display: inline-block; margin-left: .35rem; font-size: .65rem; font-weight: 600; padding: .1rem .4rem; border-radius: 999px; }
 .flag--warn { color: #8a5a1f; background: color-mix(in srgb, #8a5a1f 12%, transparent); }
 .flag--letter { color: #14532d; background: color-mix(in srgb, #14532d 12%, transparent); }
+
+.channels { margin: -.5rem 0 1.25rem; padding: .7rem .9rem; font-size: .82rem; line-height: 1.5; max-width: 90ch;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--border-radius); }
+.channels--warn { color: #8a5a1f; border-color: color-mix(in srgb, #8a5a1f 35%, var(--color-border)); }
+.channels a { margin-left: .35rem; white-space: nowrap; }
 
 .btn { background: var(--color-primary-strong); color: #fff; border: 0; border-radius: var(--border-radius); font-weight: 600; cursor: pointer; }
 .btn--sm { padding: .35rem .8rem; font-size: .8125rem; }
