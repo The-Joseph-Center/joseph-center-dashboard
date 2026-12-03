@@ -2,6 +2,7 @@ import { requireCapability, denial } from './_lib/verify-okta';
 import { hasCapability } from '../../src/lib/capabilities';
 import { turso } from './_lib/staff-directory';
 import type { MonthlyReport } from './_lib/report';
+import { GIVING_SENTENCE_PATTERN } from '../../src/lib/givingRedaction';
 import { JSON_HEADERS } from './_lib/http';
 
 /**
@@ -49,8 +50,10 @@ export async function handler(event: {
       delete report.giving;
       // The summary sentences are written at build time and one of them names
       // the month's giving, so it goes with the section rather than leaking
-      // the figure in prose.
-      report.summary = report.summary.filter((s) => !/was given online/.test(s));
+      // the figure in prose. The pattern is defined beside the sentence it
+      // matches, and pinned by a test, because an inline regex here went stale
+      // the moment that sentence was reworded.
+      report.summary = report.summary.filter((s) => !GIVING_SENTENCE_PATTERN.test(s));
     }
 
     return {

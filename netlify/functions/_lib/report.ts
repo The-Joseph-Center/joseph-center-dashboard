@@ -1,5 +1,9 @@
 import Stripe from 'stripe';
 import { turso } from './staff-directory';
+// Re-exported so the sentence below and the redaction that depends on it stay
+// findable from one another. The pattern itself lives in a leaf module so a
+// test can import it.
+export { GIVING_SENTENCE_PATTERN } from '../../../src/lib/givingRedaction';
 import { FORMS } from '../../../src/lib/submissionForms';
 
 /**
@@ -281,7 +285,12 @@ function summarize(r: MonthlyReport): string[] {
 
   if (r.giving) {
     const money = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
-    let sentence = `${money(r.giving.total)} was given online across ${r.giving.gifts} ${r.giving.gifts === 1 ? 'gift' : 'gifts'}`;
+    // "through the website" rather than "online": Colorado Gives is online too,
+    // and this figure is a Stripe read that does not include it. The monthly
+    // report deliberately does NOT fold in the external channels, because they
+    // are imported by hand and would arrive after a month's report was already
+    // written and stored — a stored report that changes later is not a record.
+    let sentence = `${money(r.giving.total)} was given through the website across ${r.giving.gifts} ${r.giving.gifts === 1 ? 'gift' : 'gifts'}`;
     if (r.giving.previousTotal !== null && r.giving.previousTotal > 0) {
       sentence += `, against ${money(r.giving.previousTotal)} the month before`;
     }
