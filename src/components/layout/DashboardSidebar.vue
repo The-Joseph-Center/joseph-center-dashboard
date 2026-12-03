@@ -32,6 +32,7 @@ import {
   ShieldCheck,
   ListChecks,
   Landmark,
+  HeartHandshake,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -94,6 +95,7 @@ const ALL_NAV: NavItem[] = [
   { to: '/letters', label: 'Letters', icon: Mail, capability: 'letterQueue' },
   { to: '/giving', label: 'Year-end giving', icon: HandCoins, capability: 'taxData' },
   { to: '/giving/other', label: 'Other giving', icon: Landmark, capability: 'taxData' },
+  { to: '/giving/thank-you', label: 'Thank-yous', icon: HeartHandshake, capability: 'taxData' },
   { to: '/banner', label: 'Site banner', icon: Megaphone, capability: 'banners' },
   { to: '/blog', label: 'Blog', icon: PenLine, capability: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter' },

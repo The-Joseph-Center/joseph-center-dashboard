@@ -16,6 +16,7 @@ const FormsAdminPage = () => import('@/pages/FormsAdminPage.vue');
 const LetterQueuePage = () => import('@/pages/LetterQueuePage.vue');
 const TaxDataPage = () => import('@/pages/TaxDataPage.vue');
 const OtherGivingPage = () => import('@/pages/OtherGivingPage.vue');
+const ThankYouPage = () => import('@/pages/ThankYouPage.vue');
 const BannerPage = () => import('@/pages/BannerPage.vue');
 const BlogEditorPage = () => import('@/pages/BlogEditorPage.vue');
 const NewsletterPage = () => import('@/pages/NewsletterPage.vue');
@@ -39,6 +40,10 @@ const routes = [
   // somewhere Stripe cannot see. Anyone trusted with the year-end totals needs
   // the channel that is missing from them.
   { path: '/giving/other', name: 'OtherGiving', component: OtherGivingPage, meta: { capability: 'taxData' } },
+  // Its own route rather than a panel on /giving/other, because loading a CSV
+  // is private and reversible and sending 164 emails is neither. A screen that
+  // exists only to do that can insist on being read first.
+  { path: '/giving/thank-you', name: 'ThankYou', component: ThankYouPage, meta: { capability: 'taxData' } },
   { path: '/banner', name: 'Banner', component: BannerPage, meta: { capability: 'banners' } },
   { path: '/blog', name: 'Blog', component: BlogEditorPage, meta: { capability: 'content' } },
   { path: '/newsletter', name: 'Newsletter', component: NewsletterPage, meta: { capability: 'newsletter' } },
