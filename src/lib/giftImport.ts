@@ -49,8 +49,9 @@ export const FIELDS: FieldSpec[] = [
   {
     field: 'externalId',
     label: 'Donation ID',
-    aliases: ['donation id', 'donation_id', 'transaction id', 'transaction_id', 'gift id',
-              'payment id', 'receipt id', 'receipt number', 'confirmation', 'reference', 'id'],
+    aliases: ['tracking #', 'tracking number', 'donation id', 'donation_id', 'transaction id',
+              'transaction_id', 'gift id', 'payment id', 'receipt id', 'receipt number',
+              'confirmation', 'reference', 'tracking', 'id'],
     hint: 'The platform’s own id for the gift. Without it, re-importing an overlapping date range can double-count.',
   },
   {
@@ -71,7 +72,11 @@ export const FIELDS: FieldSpec[] = [
   {
     field: 'fee',
     label: 'Fees',
-    aliases: ['total fees', 'processing fee', 'platform fee', 'transaction fee', 'fees', 'fee'],
+    // 'transaction fee cost' before 'transaction fee', because Colorado Gives
+    // exports BOTH "Transaction Fee Cost" (dollars) and "Transaction Fee Rate"
+    // (a percentage). Taking the rate as money is silent nonsense.
+    aliases: ['transaction fee cost', 'total fees', 'processing fee', 'platform fee',
+              'transaction fee', 'fees', 'fee'],
   },
   {
     field: 'net',
@@ -79,9 +84,12 @@ export const FIELDS: FieldSpec[] = [
     aliases: ['net amount', 'amount received', 'net to organization', 'net to org', 'payout',
               'disbursed', 'net'],
   },
-  { field: 'donorName', label: 'Donor name', aliases: ['donor name', 'full name', 'display name', 'donor', 'name'] },
-  { field: 'firstName', label: 'Donor first name', aliases: ['first name', 'firstname', 'donor first'] },
-  { field: 'lastName', label: 'Donor last name', aliases: ['last name', 'lastname', 'surname', 'donor last'] },
+  // No bare 'name': a donations export is full of other people's names —
+  // "Team Name", "Giving Event Name", "Advisor Name" — and whichever came
+  // first won the donor's own column.
+  { field: 'donorName', label: 'Donor name', aliases: ['donor name', 'full name', 'display name', 'donor'] },
+  { field: 'firstName', label: 'Donor first name', aliases: ['donor first name', 'first name', 'firstname', 'donor first'] },
+  { field: 'lastName', label: 'Donor last name', aliases: ['donor last name', 'last name', 'lastname', 'surname', 'donor last'] },
   { field: 'donorEmail', label: 'Donor email', aliases: ['donor email', 'email address', 'e-mail', 'email'] },
   {
     field: 'address',
@@ -94,9 +102,10 @@ export const FIELDS: FieldSpec[] = [
   {
     field: 'recurring',
     label: 'Recurring?',
-    aliases: ['is recurring', 'recurring', 'frequency', 'gift type', 'donation type', 'schedule'],
+    aliases: ['repeats', 'is recurring', 'recurring', 'frequency', 'donation type', 'schedule',
+              'gift type'],
   },
-  { field: 'anonymous', label: 'Anonymous?', aliases: ['is anonymous', 'anonymous', 'hide name'] },
+  { field: 'anonymous', label: 'Anonymous?', aliases: ['fully anonymous', 'is anonymous', 'anonymous', 'hide name'] },
   { field: 'offline', label: 'Offline?', aliases: ['is offline', 'offline donation', 'offline'] },
   { field: 'refunded', label: 'Refunded?', aliases: ['is refunded', 'refunded', 'refund', 'status'] },
   {
@@ -362,35 +371,78 @@ export function parseFlag(raw: string): boolean | null {
  * at most one field, first come in FIELDS order, so the required fields get
  * first refusal on an ambiguous header.
  */
+/**
+ * Does `haystack` contain `needle` as whole words?
+ *
+ * Plain `includes` is what mapped "Hide Amount" to the donation id: "h-id-e"
+ * contains "id". Every row then carried the id "No", and 202 of the 204 gifts
+ * in a real Colorado Gives export were discarded as duplicates of each other.
+ * The human-confirm step would have caught it, but only by making someone
+ * notice — a guess that is wrong this quietly is worse than no guess.
+ */
+function containsWord(haystack: string, needle: string): boolean {
+  for (let from = 0; ; ) {
+    const i = haystack.indexOf(needle, from);
+    if (i < 0) return false;
+    const before = i === 0 ? '' : haystack[i - 1]!;
+    const after = haystack[i + needle.length] ?? '';
+    if (!/[a-z0-9]/.test(before) && !/[a-z0-9]/.test(after)) return true;
+    from = i + 1;
+  }
+}
+
 export function guessMapping(headers: string[]): Mapping {
   const normalized = headers.map(norm);
   const taken = new Set<number>();
   const mapping: Mapping = {};
 
-  for (const spec of FIELDS) {
-    let best = -1;
-    let bestScore = 0;
+  // Two passes, exact before fuzzy, across ALL fields rather than field by
+  // field. Field-at-a-time let an earlier field take a column by a loose match
+  // that a later field matched exactly: 'donor' is a whole word in "Donor Last
+  // Name", so the full-name field claimed the surname column and the surname
+  // field was left unmapped. Settling every exact match first removes that
+  // whole class of theft, since a column that is somebody's exact name is never
+  // better used as somebody else's approximation.
+  for (const exactPass of [true, false]) {
+    for (const spec of FIELDS) {
+      if (mapping[spec.field] !== undefined) continue;
+      let best = -1;
+      let bestScore = 0;
 
-    for (let i = 0; i < normalized.length; i++) {
-      if (taken.has(i)) continue;
-      const h = normalized[i]!;
-      if (!h) continue;
+      for (let i = 0; i < normalized.length; i++) {
+        if (taken.has(i)) continue;
+        const h = normalized[i]!;
+        if (!h) continue;
 
-      for (let a = 0; a < spec.aliases.length; a++) {
-        const alias = spec.aliases[a]!;
-        let score = 0;
-        if (h === alias) score = 1000;
-        else if (h.includes(alias)) score = 100 + Math.round((alias.length / h.length) * 50);
-        else continue;
+        for (let a = 0; a < spec.aliases.length; a++) {
+          const alias = spec.aliases[a]!;
+          let score = 0;
+          if (h === alias) score = 1000;
+          // A fuzzy match must either START the header, or cover a third of
+          // it. Without that, a short alias lands on a long unrelated column:
+          // a Colorado Gives export carries 64 columns, many of them custom
+          // form questions, and 'donor' is a whole word inside "Tax Credit:
+          // Donor Interest (ID7898)" — 15% of it, and not its subject.
+          //
+          // Coverage alone was too blunt — it rejected 'fee' against "Fee
+          // Amount" at 30%. A header that opens with the alias is about that
+          // thing whatever follows, which is the case coverage misjudges.
+          else if (
+            !exactPass && containsWord(h, alias) &&
+            (h.startsWith(alias) || alias.length / h.length >= 0.34)
+          ) {
+            score = 100 + Math.round((alias.length / h.length) * 50);
+          } else continue;
 
-        // Earlier aliases are the more specific ones.
-        score -= a;
-        if (score > bestScore) { bestScore = score; best = i; }
-        break;
+          // Earlier aliases are the more specific ones.
+          score -= a;
+          if (score > bestScore) { bestScore = score; best = i; }
+          break;
+        }
       }
-    }
 
-    if (best >= 0) { mapping[spec.field] = best; taken.add(best); }
+      if (best >= 0) { mapping[spec.field] = best; taken.add(best); }
+    }
   }
 
   return mapping;

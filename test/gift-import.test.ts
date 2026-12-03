@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import {
   parseCsv, parseMoneyCents, parseGiftDate, parseFlag,
   guessMapping, missingRequired, normalizeRows, summarize, deriveId,
+  type GiftField,
 } from '../src/lib/giftImport.ts';
 
 // --- CSV ------------------------------------------------------------------
@@ -340,4 +341,74 @@ test('an empty file summarizes to nothing rather than throwing', () => {
   assert.equal(s.grossCents, 0);
   assert.equal(s.netCents, null);
   assert.equal(s.firstGift, null);
+});
+
+// ---------------------------------------------------------------------------
+// The real Colorado Gives export
+//
+// Every guess below was wrong before a genuine Donations report was seen, and
+// two of them were wrong quietly: 'id' matched "Hide Amount" (h-ID-e), giving
+// all 204 gifts the id "No" so that 202 were dropped as duplicates of each
+// other, and 'fee' matched "Transaction Fee Rate" — a percentage — in
+// preference to "Transaction Fee Cost".
+//
+// The header row is pinned verbatim. If Colorado Gives renames a column this
+// test fails, which is the point: it is the only warning we get, since their
+// help centre returns 403 to every automated read.
+// ---------------------------------------------------------------------------
+
+const COLORADO_GIVES_HEADERS = [
+  'Tracking #', 'Type', 'Date', 'Time (Mountain)', 'Donor First Name', 'Donor Last Name',
+  'Address', 'City', 'State', 'Zip', 'Country', 'Billing Phone', 'Email', 'Designation',
+  'Dedication Type', 'Dedication Name', 'Send Dedication Email', 'Dedication Email Address',
+  'Dedication Email Message', 'Source', 'Page Creator', 'Donation Site', 'Team Name',
+  'Giving Event Name', 'Repeats', 'Payment Method', 'Origin', 'Amount', 'Transaction Fee Rate',
+  'Transaction Fee Cost', 'Fees Covered', 'Covered Cost', 'Net Cost', 'Net Amount', 'Refund',
+  'Disbursement Date', 'Referral Code', 'Fully Anonymous', 'Publicly Hidden', 'Hide Amount',
+  'Associated Groups', 'Fundraiser Tracking ID', 'External Transaction Tracking ID',
+  'Entered At (Mountain)', 'Entered By', 'Processing Entity Name', 'EZ Tax Credit',
+  'Child Care Credit', 'Homeless Tax Credit', 'Dropdown form 3 (ID14301)',
+  'electronic mailing list (ID7845)', 'physical mailing list (ID7846)',
+  'How did you hear about us (ID7847)', 'Tax Credit: Donor Interest (ID7898)',
+  'Radio buttons form 3 (ID10142)', 'Phone Number (ID10911)', 'Advisory Institution',
+  'Other Advisory Institution', 'Advisor Name', 'Advisor Email', 'Advisor Phone',
+  'Advised Payment Details', 'Advised Gift Type', 'Notes',
+];
+
+test('the real Colorado Gives header row maps to the right columns', () => {
+  const m = guessMapping(COLORADO_GIVES_HEADERS);
+  const col = (f: GiftField) => (m[f] === undefined ? null : COLORADO_GIVES_HEADERS[m[f]!]);
+
+  assert.strictEqual(col('externalId'), 'Tracking #');
+  assert.strictEqual(col('givenAt'), 'Date');
+  assert.strictEqual(col('gross'), 'Amount');
+  assert.strictEqual(col('fee'), 'Transaction Fee Cost', 'the RATE is a percentage, not money');
+  assert.strictEqual(col('net'), 'Net Amount');
+  assert.strictEqual(col('firstName'), 'Donor First Name');
+  assert.strictEqual(col('lastName'), 'Donor Last Name');
+  assert.strictEqual(col('donorEmail'), 'Email');
+  assert.strictEqual(col('address'), 'Address');
+  assert.strictEqual(col('city'), 'City');
+  assert.strictEqual(col('state'), 'State');
+  assert.strictEqual(col('zip'), 'Zip');
+  assert.strictEqual(col('recurring'), 'Repeats');
+  assert.strictEqual(col('anonymous'), 'Fully Anonymous');
+  assert.strictEqual(col('designation'), 'Designation');
+});
+
+test('no field is guessed onto somebody else\'s name column', () => {
+  const m = guessMapping(COLORADO_GIVES_HEADERS);
+  const claimed = Object.values(m).map((i) => COLORADO_GIVES_HEADERS[i]!);
+  for (const stolen of ['Team Name', 'Giving Event Name', 'Advisor Name', 'Page Creator',
+                        'Tax Credit: Donor Interest (ID7898)', 'Hide Amount',
+                        'Transaction Fee Rate', 'Dedication Name']) {
+    assert.ok(!claimed.includes(stolen), `${stolen} should not be mapped to any field`);
+  }
+});
+
+test('a short alias still wins a header it begins', () => {
+  // The coverage floor must not cost us the ordinary cases.
+  const m = guessMapping(['Date', 'Fee Amount', 'Donation Amount', 'Email']);
+  assert.strictEqual(m.fee, 1);
+  assert.strictEqual(m.gross, 2);
 });
