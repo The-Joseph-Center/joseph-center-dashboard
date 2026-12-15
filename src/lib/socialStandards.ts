@@ -35,6 +35,21 @@ export const SOCIAL_OKTA_GROUP = 'Social Media & Content' as const;
 
 export const SITE_ORIGIN = 'https://josephcentergj.com' as const;
 
+/**
+ * Where the Instagram bio link points, permanently.
+ *
+ * The page is built from `publishedLinks()` below, so a new destination
+ * reaches visitors by being added to APPROVED_LINKS — not by anybody editing
+ * the bio. That is the whole point: the `f.mtr.cool` link outlived its
+ * campaign because taking it down meant remembering to edit a profile.
+ *
+ * It is set in the Instagram APP — Profile -> Edit profile -> Links -> Add
+ * external link. The field on instagram.com is read-only, which is worth
+ * writing down because it costs half an hour to rediscover.
+ */
+export const BIO_LINK_PATH = '/links' as const;
+export const BIO_LINK_URL = `${SITE_ORIGIN}${BIO_LINK_PATH}` as const;
+
 export type Platform = 'facebook' | 'instagram' | 'linkedin' | 'youtube';
 
 export type Confidence =

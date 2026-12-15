@@ -14,6 +14,7 @@ import {
   PLATFORMS, HASHTAGS, HASHTAG_GROUPS, FACTS, RETIRED_FACTS, CHECKLIST, WEEKLY_RHYTHM,
   urlFor, platformRule, factById, usableFacts, settledTerminology,
   activeHashtags, bannedPhrases, checklistFor, LINK_GROUPS, publishedLinks,
+  BIO_LINK_PATH, BIO_LINK_URL,
 } from '../src/lib/socialStandards.ts';
 import { RULES } from '../src/lib/capabilities.ts';
 
@@ -332,4 +333,16 @@ test('published groups come back in LINK_GROUPS order, empty ones omitted', () =
   for (const g of publishedLinks()) {
     assert.ok(g.links.length > 0, `group ${g.group} published with no links`);
   }
+});
+
+test('the bio link is absolute and is not itself an approved link', () => {
+  // /links is the page that lists the approved links. If it ever appeared in
+  // APPROVED_LINKS the page would link to itself, and the caption linter would
+  // start accepting it as a destination to put in a post.
+  assert.equal(BIO_LINK_URL, `${SITE_ORIGIN}${BIO_LINK_PATH}`);
+  assert.ok(BIO_LINK_URL.startsWith('https://'));
+  assert.ok(
+    !APPROVED_LINKS.some((l) => l.path === BIO_LINK_PATH),
+    'the links page is listed as one of the links it lists'
+  );
 });

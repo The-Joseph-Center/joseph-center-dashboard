@@ -19,7 +19,7 @@ import DashboardLayout from '@/components/layout/DashboardLayout.vue';
 import {
   APPROVED_LINKS, FACTS, HASHTAG_GROUPS, HASHTAGS, LINK_RULES, PLATFORMS,
   RETIRED_FACTS, WEEKLY_RHYTHM, activeHashtags, checklistFor, platformRule,
-  settledTerminology, urlFor, usableFacts, type Platform,
+  settledTerminology, urlFor, usableFacts, BIO_LINK_URL, type Platform,
 } from '@/lib/socialStandards';
 import { lintCaption } from '@/lib/captionLint';
 
@@ -152,8 +152,11 @@ const signOffText = computed(() => (rule.value.signOff ?? []).join('\n'));
         <li v-for="(r, i) in LINK_RULES" :key="i">{{ r }}</li>
       </ul>
       <p v-if="rule.linkStyle === 'link-in-bio'" class="notice">
-        <strong>{{ rule.name }} does not make links clickable.</strong> Say “link in bio” and set
-        the bio link — a pasted URL here is dead text.
+        <strong>{{ rule.name }} does not make links clickable.</strong> A pasted URL is dead text
+        there. Say “link in bio” — and leave the bio alone. It already points at
+        <a :href="BIO_LINK_URL" target="_blank" rel="noopener">{{ BIO_LINK_URL }}</a>, which lists
+        every link below. Adding a destination here puts it on that page; it is never a reason to
+        edit the profile.
       </p>
     </div>
 
