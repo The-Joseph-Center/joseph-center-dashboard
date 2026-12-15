@@ -314,21 +314,26 @@ export const FACTS: Fact[] = [
     id: 'day-shelter-hours',
     claim: 'Day Shelter hours: Tuesday–Friday, 9am–1pm',
     confidence: 'verified',
-    source: 'Eric Phifer',
+    source: 'Sanity siteSettings.hours.dayShelter ("Tue – Fri", "9:00am – 1:00pm")',
     verifiedOn: '2026-12-15',
     note:
-      'Deliberately sourced to a person. These hours are NOT in Sanity (the ' +
-      'day-shelter program document has hours: null) and not in the frontend, ' +
-      'so no system can check them. This is the most operationally dangerous ' +
-      'fact on the list — wrong hours send a guest to a closed door — so it ' +
-      'needs re-confirming whenever the schedule changes.',
+      'Editable in the Studio under Site Settings, and rendered by ' +
+      'ContactSection.vue. NOT on the day-shelter program document, which has ' +
+      'no hours field at all — a reasonable place to look and the wrong one. ' +
+      'Beware the fallback: useSiteStore hardcodes "Mon – Sat, 8:00am – ' +
+      '3:00pm", which is what the contact page shows if the Sanity fetch ' +
+      'fails. See fact day-shelter-hours-fallback.',
   },
   {
     id: 'day-shelter-phone',
     claim: 'Day Shelter phone: (970) 245-4672',
     confidence: 'verified',
-    source: 'frontend/src/stores/useSiteStore.ts (contactPhone)',
+    source: 'frontend/src/stores/useSiteStore.ts (contactPhone default)',
     verifiedOn: '2026-12-15',
+    note:
+      'The value is right, but it comes from the hardcoded store default: ' +
+      'siteSettings.contactPhone is null, so this number is NOT editable in ' +
+      'the Studio. Changing it needs a code change and a deploy.',
   },
   {
     id: 'counties',
@@ -409,6 +414,19 @@ export const RETIRED_FACTS: Fact[] = [
     source: 'Overused in past posts',
     verifiedOn: '2026-12-15',
     note: 'Not provably wrong, but overused. Do not cite.',
+  },
+  {
+    id: 'day-shelter-hours-fallback',
+    claim: 'Day Shelter hours: Mon – Sat, 8:00am – 3:00pm',
+    confidence: 'retired',
+    source: 'frontend/src/stores/useSiteStore.ts (hardcoded fallback)',
+    verifiedOn: '2026-12-15',
+    useInstead: 'day-shelter-hours',
+    note:
+      'Not a document that went stale — a live fallback. If the Sanity fetch ' +
+      'fails, the contact page renders these hours, which are wrong by four ' +
+      'days and five hours. Wrong hours send a guest to a closed door, so the ' +
+      'fallback should be corrected in the frontend or removed.',
   },
   {
     id: 'day-shelter-laundry',

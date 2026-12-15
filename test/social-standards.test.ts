@@ -193,10 +193,29 @@ test('every rhythm slot names a call to action', () => {
   }
 });
 
-// Wrong hours send a guest to a closed door, and no system holds them.
-test('the Day Shelter hours are sourced to a person, not to a system', () => {
+// Wrong hours send a guest to a closed door. The hours live on Sanity's
+// siteSettings — NOT on the day-shelter program document, which has no hours
+// field, and which is the obvious wrong place to look.
+test('the Day Shelter hours cite the document that actually holds them', () => {
   const hours = factById('day-shelter-hours')!;
   assert.equal(hours.confidence, 'verified');
-  assert.ok(/eric/i.test(hours.source), 'hours must name who confirmed them');
-  assert.ok(hours.note?.includes('null'), 'the note must say no system holds these');
+  assert.match(hours.source, /siteSettings/, 'hours must cite siteSettings');
+  assert.ok(hours.note?.includes('program document'), 'the note must warn off the wrong document');
+});
+
+// The frontend's hardcoded fallback disagrees with the CMS by four days and
+// five hours, and it is what renders if the Sanity fetch fails.
+test('the stale hours fallback is recorded as retired, not quietly ignored', () => {
+  const stale = factById('day-shelter-hours-fallback')!;
+  assert.equal(stale.confidence, 'retired');
+  assert.equal(stale.useInstead, 'day-shelter-hours');
+  assert.notEqual(stale.claim, factById('day-shelter-hours')!.claim);
+});
+
+// The number is correct but siteSettings.contactPhone is null, so it comes
+// from a code default. Staff editing Site Settings cannot change it.
+test('the phone fact says it is not editable in the Studio', () => {
+  const phone = factById('day-shelter-phone')!;
+  assert.match(phone.source, /useSiteStore/);
+  assert.ok(phone.note?.includes('not editable') || phone.note?.includes('NOT editable'));
 });
