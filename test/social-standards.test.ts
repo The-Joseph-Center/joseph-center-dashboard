@@ -11,7 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   SOCIAL_OKTA_GROUP, SITE_ORIGIN, TERMINOLOGY, APPROVED_LINKS, BANNED_LINK_PATTERNS,
-  PLATFORMS, HASHTAGS, FACTS, RETIRED_FACTS, CHECKLIST, WEEKLY_RHYTHM,
+  PLATFORMS, HASHTAGS, HASHTAG_GROUPS, FACTS, RETIRED_FACTS, CHECKLIST, WEEKLY_RHYTHM,
   urlFor, platformRule, factById, usableFacts, settledTerminology,
   activeHashtags, bannedPhrases, checklistFor,
 } from '../src/lib/socialStandards.ts';
@@ -221,5 +221,50 @@ test('the phone fact cites the field SiteLayout actually reads', () => {
   assert.ok(
     phone.note?.includes('contactPhone'),
     'the note must warn off the decoy field'
+  );
+});
+
+test('every hashtag belongs to a declared group', () => {
+  const declared = new Set(HASHTAG_GROUPS.map((g) => g.id));
+  for (const h of HASHTAGS) {
+    assert.ok(declared.has(h.group), `#${h.tag} has group "${h.group}", which is not declared`);
+  }
+});
+
+test('every declared group has at least one tag and real guidance', () => {
+  // A group with nothing in it renders as an empty heading on the cheat sheet.
+  for (const g of HASHTAG_GROUPS) {
+    assert.ok(
+      HASHTAGS.some((h) => h.group === g.id),
+      `group "${g.id}" is declared but holds no tags`
+    );
+    assert.ok(g.label.length > 0, `group "${g.id}" has no label`);
+    assert.ok(g.guidance.length > 20, `group "${g.id}" has no usable guidance`);
+  }
+});
+
+test('generic tags stay out of the set', () => {
+  // Cut 2026-12-15. Neither names a program nor carries identity, so both spend
+  // the caption's tag budget competing with millions of unrelated posts.
+  // Re-adding either should be a deliberate act that breaks this test first.
+  for (const cut of ['Colorado', 'CommunityMatters']) {
+    assert.ok(
+      !HASHTAGS.some((h) => h.tag === cut),
+      `#${cut} was cut from the set — re-adding it needs a reason`
+    );
+  }
+});
+
+test('at least one identity tag exists, since every post needs one', () => {
+  assert.ok(HASHTAGS.filter((h) => h.group === 'identity').length >= 1);
+});
+
+test('the settled set fits the tightest platform budget', () => {
+  // Facebook allows the fewest. Identity (1) + theme (up to 2) has to fit, or
+  // the guidance on the page contradicts the per-platform rule.
+  const facebook = PLATFORMS.find((p) => p.id === 'facebook')!;
+  assert.ok(
+    facebook.hashtags.max >= 3,
+    'Facebook max is under 3, so "one identity + two theme" cannot be followed'
   );
 });

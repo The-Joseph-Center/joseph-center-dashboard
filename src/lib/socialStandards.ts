@@ -264,33 +264,71 @@ export const PLATFORMS: PlatformRule[] = [
 
 // ─── Hashtags ─────────────────────────────────────────────────────────────
 
+export type HashtagGroup = 'identity' | 'theme' | 'reach' | 'scoped';
+
+/** What each group is for. Rendered as the guidance on the cheat sheet, so the
+ *  set arrives with instructions attached rather than as a word cloud. */
+export const HASHTAG_GROUPS: { id: HashtagGroup; label: string; guidance: string }[] = [
+  {
+    id: 'identity',
+    label: 'Identity',
+    guidance: 'At least one on every post. This is who we are and where we are.',
+  },
+  {
+    id: 'theme',
+    label: 'Program & theme',
+    guidance: 'Pick the ones the post is actually about. Two is plenty — do not stack all five.',
+  },
+  {
+    id: 'reach',
+    label: 'Reach',
+    guidance: 'Optional. Adds regional discovery past Grand Junction.',
+  },
+  {
+    id: 'scoped',
+    label: 'Scoped',
+    guidance: 'Only on the posts named. Using one off-topic is what makes a tag useless.',
+  },
+];
+
 export interface HashtagRule {
   /** Without the leading #. Must be CamelCase. */
   tag: string;
+  /** The job the tag does in a caption. */
+  group: HashtagGroup;
   /** Only valid on or around a date. Needs `validUntil` so it cannot go stale
    *  — a stale #GivingTuesday was found on a 12/17 post. */
   dateBound?: boolean;
   /** ISO date. Required when dateBound. */
   validUntil?: string;
   scope?: string;
-  /** The core set is not final (open question for Eric), so the cheat sheet
-   *  should say so rather than print it as settled. */
-  provisional?: boolean;
 }
 
+/** Settled 2026-12-15. Two tags were cut on the way in: #Colorado and
+ *  #CommunityMatters. Both are generic — they describe no program, carry no
+ *  identity, and compete against millions of unrelated posts, so they cost a
+ *  character budget without returning reach. Everything below either says who
+ *  we are, says what the post is about, or is pinned to an occasion. */
 export const HASHTAGS: HashtagRule[] = [
-  { tag: 'TheJosephCenter', provisional: true },
-  { tag: 'GrandJunction', provisional: true },
-  { tag: 'GoldenGirls', provisional: true },
-  { tag: 'RestoringDignity', provisional: true },
-  { tag: 'HopeHasAnAddress', provisional: true },
-  { tag: 'CommunityPartnership', provisional: true },
-  { tag: 'WesternSlope', provisional: true },
-  { tag: 'Colorado', provisional: true },
-  { tag: 'RingTheBell', scope: 'Ring the Bell posts only', provisional: true },
-  { tag: 'WomenOver50', provisional: true },
-  { tag: 'CommunityMatters', provisional: true },
-  { tag: 'GivingTuesday', dateBound: true, validUntil: '2026-12-01', scope: 'Giving Tuesday itself' },
+  { tag: 'TheJosephCenter', group: 'identity' },
+  { tag: 'GrandJunction', group: 'identity' },
+
+  { tag: 'GoldenGirls', group: 'theme' },
+  { tag: 'WomenOver50', group: 'theme' },
+  { tag: 'RestoringDignity', group: 'theme' },
+  { tag: 'HopeHasAnAddress', group: 'theme' },
+  { tag: 'CommunityPartnership', group: 'theme' },
+
+  { tag: 'WesternSlope', group: 'reach' },
+
+  { tag: 'RingTheBell', group: 'scoped', scope: 'Ring the Bell posts only' },
+  {
+    tag: 'GivingTuesday',
+    group: 'scoped',
+    dateBound: true,
+    validUntil: '2026-12-01',
+    scope: 'Giving Tuesday itself',
+  },
 ];
 
 // ─── Facts ────────────────────────────────────────────────────────────────
@@ -536,6 +574,13 @@ export function activeHashtags(on: Date = new Date()): HashtagRule[] {
     if (!h.validUntil) return false;
     return new Date(`${h.validUntil}T23:59:59Z`) >= on;
   });
+}
+
+/** Live tags in one group, in declaration order. Groups with nothing live
+ *  today come back empty — the cheat sheet hides those rather than printing
+ *  an empty heading. */
+export function hashtagsInGroup(group: HashtagGroup, on: Date = new Date()): HashtagRule[] {
+  return activeHashtags(on).filter((h) => h.group === group);
 }
 
 /** Every phrase the linter should refuse, with the rule that bans it. */

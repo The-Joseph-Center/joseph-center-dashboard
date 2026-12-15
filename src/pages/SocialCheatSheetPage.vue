@@ -17,9 +17,9 @@
 import { ref, computed } from 'vue';
 import DashboardLayout from '@/components/layout/DashboardLayout.vue';
 import {
-  APPROVED_LINKS, FACTS, HASHTAGS, LINK_RULES, PLATFORMS, RETIRED_FACTS,
-  WEEKLY_RHYTHM, activeHashtags, checklistFor, platformRule, settledTerminology,
-  urlFor, usableFacts, type Platform,
+  APPROVED_LINKS, FACTS, HASHTAG_GROUPS, HASHTAGS, LINK_RULES, PLATFORMS,
+  RETIRED_FACTS, WEEKLY_RHYTHM, activeHashtags, checklistFor, platformRule,
+  settledTerminology, urlFor, usableFacts, type Platform,
 } from '@/lib/socialStandards';
 import { lintCaption } from '@/lib/captionLint';
 
@@ -31,8 +31,15 @@ const result = computed(() => lintCaption(caption.value, platform.value));
 const hasDraft = computed(() => caption.value.trim().length > 0);
 
 const live = computed(() => new Set(activeHashtags().map((h) => h.tag)));
-const core = computed(() => HASHTAGS.filter((h) => !h.dateBound));
-const provisional = computed(() => core.value.some((h) => h.provisional));
+
+// Date-bound tags get their own paragraph below with a live/expired verdict, so
+// they are held out of the groups rather than printed twice.
+const grouped = computed(() =>
+  HASHTAG_GROUPS.map((g) => ({
+    ...g,
+    tags: HASHTAGS.filter((h) => h.group === g.id && !h.dateBound),
+  })).filter((g) => g.tags.length > 0)
+);
 
 const humanChecks = checklistFor('human');
 const terms = settledTerminology();
@@ -157,17 +164,18 @@ const signOffText = computed(() => (rule.value.signOff ?? []).join('\n'));
         ><template v-if="rule.hashtags.preferred"> ({{ rule.hashtags.preferred }} preferred)</template>.
         Always CamelCase — #GrandJunction, never #grandjunction.
       </p>
-      <p v-if="provisional" class="notice notice--quiet">
-        This set is not final yet — Eric is still settling it. Use it, but expect it to change.
-      </p>
-      <ul class="tags">
-        <li v-for="h in core" :key="h.tag">
-          <button type="button" class="tag" @click="copy(`#${h.tag}`, `tag-${h.tag}`)">
-            {{ copied === `tag-${h.tag}` ? 'Copied' : `#${h.tag}` }}
-          </button>
-          <span v-if="h.scope" class="tag__scope">{{ h.scope }}</span>
-        </li>
-      </ul>
+      <div v-for="g in grouped" :key="g.id" class="group">
+        <h3 class="group__title">{{ g.label }}</h3>
+        <p class="group__guidance">{{ g.guidance }}</p>
+        <ul class="tags">
+          <li v-for="h in g.tags" :key="h.tag">
+            <button type="button" class="tag" @click="copy(`#${h.tag}`, `tag-${h.tag}`)">
+              {{ copied === `tag-${h.tag}` ? 'Copied' : `#${h.tag}` }}
+            </button>
+            <span v-if="h.scope" class="tag__scope">{{ h.scope }}</span>
+          </li>
+        </ul>
+      </div>
       <p class="block__hint">
         Date-bound tags are only ever used on the dates they apply to.
         <template v-for="h in HASHTAGS.filter((t) => t.dateBound)" :key="h.tag">
@@ -264,7 +272,6 @@ const signOffText = computed(() => (rule.value.signOff ?? []).join('\n'));
 .block__title { font-family: var(--font-heading); font-size: 1.05rem; margin: 0 0 .25rem; }
 .block__hint { color: var(--color-text-secondary); font-size: .85rem; line-height: 1.55; margin: 0 0 .85rem; max-width: 70ch; }
 .notice { background: color-mix(in srgb, var(--color-accent) 12%, transparent); border-left: 3px solid var(--color-accent); padding: .6rem .8rem; border-radius: 6px; font-size: .85rem; margin: .85rem 0 0; }
-.notice--quiet { background: var(--color-bg); border-left-color: var(--color-border); color: var(--color-text-secondary); }
 
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
 .pick__label { font-size: .8rem; color: var(--color-text-secondary); }
@@ -302,6 +309,10 @@ const signOffText = computed(() => (rule.value.signOff ?? []).join('\n'));
 .links__note { margin: .15rem 0 .3rem 0; font-size: .78rem; color: var(--color-text-secondary); line-height: 1.5; }
 .rules { margin: 0; padding-left: 1.1rem; font-size: .85rem; line-height: 1.7; color: var(--color-text-secondary); }
 
+.group { margin: 0 0 1.1rem; }
+.group:last-of-type { margin-bottom: 0; }
+.group__title { font-family: var(--font-heading); font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--color-text-secondary); margin: 0 0 .25rem; }
+.group__guidance { font-size: .82rem; color: var(--color-text-secondary); line-height: 1.5; margin: 0 0 .5rem; max-width: 70ch; }
 .tags { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .9rem; padding: 0; }
 .tags li { display: flex; align-items: center; gap: .3rem; }
 .tag { border: 1px solid var(--color-border); background: var(--color-bg); color: var(--color-text); border-radius: 999px; padding: .3rem .7rem; font-size: .82rem; cursor: pointer; }
