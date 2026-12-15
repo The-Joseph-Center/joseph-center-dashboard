@@ -86,7 +86,12 @@ export async function handler(event: {
       statusCode: 200,
       headers: {
         'Content-Type': 'application/json',
-        'Cache-Control': 'public, max-age=300',
+        // `private`, not `public`: this body is behind an Okta capability
+        // check, and a shared cache keys on the URL rather than on the
+        // Authorization header. A `public` directive here let the CDN keep
+        // the response and hand it to a caller carrying no token at all,
+        // which is the 401 this endpoint was given in the first place.
+        'Cache-Control': 'private, max-age=300',
       },
       body: JSON.stringify({
         pageviews: stats.pageviews ?? 0,
