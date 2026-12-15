@@ -32,7 +32,7 @@ import PDFDocument from 'pdfkit';
 import {
   publishedLinks, LINK_RULES, HASHTAG_GROUPS, HASHTAGS, PLATFORMS, activeHashtags,
   settledTerminology, checklistFor, BIO_LINK_URL, SITE_ORIGIN,
-} from '../src/lib/socialStandards';
+} from '../src/lib/socialStandards.ts';
 
 // ─── Brand ────────────────────────────────────────────────────────────────
 const GREEN = '#1D5F55';
