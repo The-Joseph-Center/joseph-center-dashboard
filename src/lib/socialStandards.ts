@@ -328,12 +328,12 @@ export const FACTS: Fact[] = [
     id: 'day-shelter-phone',
     claim: 'Day Shelter phone: (970) 245-4672',
     confidence: 'verified',
-    source: 'frontend/src/stores/useSiteStore.ts (contactPhone default)',
+    source: 'Sanity siteSettings.businessContact.phone',
     verifiedOn: '2026-12-15',
     note:
-      'The value is right, but it comes from the hardcoded store default: ' +
-      'siteSettings.contactPhone is null, so this number is NOT editable in ' +
-      'the Studio. Changing it needs a code change and a deploy.',
+      'Editable in the Studio under Site Settings. The field is ' +
+      'businessContact.phone — NOT the top-level contactPhone, which is null ' +
+      'and is not what SiteLayout reads.',
   },
   {
     id: 'counties',
@@ -423,10 +423,11 @@ export const RETIRED_FACTS: Fact[] = [
     verifiedOn: '2026-12-15',
     useInstead: 'day-shelter-hours',
     note:
-      'Not a document that went stale — a live fallback. If the Sanity fetch ' +
-      'fails, the contact page renders these hours, which are wrong by four ' +
-      'days and five hours. Wrong hours send a guest to a closed door, so the ' +
-      'fallback should be corrected in the frontend or removed.',
+      'Was a live fallback in useSiteStore, wrong by four days and five ' +
+      'hours, rendered whenever the siteSettings fetch failed. Removed from ' +
+      'the frontend on 2026-12-15 — the hours block now hides rather than ' +
+      'showing a stale guess. Kept here so the linter still catches these ' +
+      'times in a caption, since they circulated for a long while.',
   },
   {
     id: 'day-shelter-laundry',

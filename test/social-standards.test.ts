@@ -212,10 +212,14 @@ test('the stale hours fallback is recorded as retired, not quietly ignored', () 
   assert.notEqual(stale.claim, factById('day-shelter-hours')!.claim);
 });
 
-// The number is correct but siteSettings.contactPhone is null, so it comes
-// from a code default. Staff editing Site Settings cannot change it.
-test('the phone fact says it is not editable in the Studio', () => {
+// siteSettings has BOTH a top-level contactPhone (null, unread) and
+// businessContact.phone (the real one, which SiteLayout reads). Querying the
+// first and concluding the phone was hardcoded is a mistake already made once.
+test('the phone fact cites the field SiteLayout actually reads', () => {
   const phone = factById('day-shelter-phone')!;
-  assert.match(phone.source, /useSiteStore/);
-  assert.ok(phone.note?.includes('not editable') || phone.note?.includes('NOT editable'));
+  assert.match(phone.source, /businessContact\.phone/);
+  assert.ok(
+    phone.note?.includes('contactPhone'),
+    'the note must warn off the decoy field'
+  );
 });
