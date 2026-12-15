@@ -13,7 +13,7 @@ import {
   SOCIAL_OKTA_GROUP, SITE_ORIGIN, TERMINOLOGY, APPROVED_LINKS, BANNED_LINK_PATTERNS,
   PLATFORMS, HASHTAGS, HASHTAG_GROUPS, FACTS, RETIRED_FACTS, CHECKLIST, WEEKLY_RHYTHM,
   urlFor, platformRule, factById, usableFacts, settledTerminology,
-  activeHashtags, bannedPhrases, checklistFor,
+  activeHashtags, bannedPhrases, checklistFor, LINK_GROUPS, publishedLinks,
 } from '../src/lib/socialStandards.ts';
 import { RULES } from '../src/lib/capabilities.ts';
 
@@ -267,4 +267,69 @@ test('the settled set fits the tightest platform budget', () => {
     facebook.hashtags.max >= 3,
     'Facebook max is under 3, so "one identity + two theme" cannot be followed'
   );
+});
+
+// ─── Publishing to the public /links page ─────────────────────────────────
+
+test('no internal staff note reaches the published payload', () => {
+  // The notes mention slugs and a redirect nobody should lean on. This is the
+  // test that matters most here: publishedLinks rebuilds each entry field by
+  // field, and this asserts that it stays that way.
+  const notes = APPROVED_LINKS.filter((l) => l.note).map((l) => l.note!);
+  assert.ok(notes.length > 0, 'no notes to check — the test has stopped meaning anything');
+
+  const payload = JSON.stringify(publishedLinks());
+  for (const note of notes) {
+    assert.ok(!payload.includes(note), 'a staff note reached the published payload');
+  }
+  assert.ok(!payload.includes('"note"'), 'the published payload carries a note field');
+});
+
+test('every approved link has a public label and a declared group', () => {
+  const declared = new Set(LINK_GROUPS.map((g) => g.id));
+  for (const l of APPROVED_LINKS) {
+    assert.ok(l.publicLabel.length > 0, `${l.id} has no public label`);
+    assert.ok(declared.has(l.group), `${l.id} is in undeclared group "${l.group}"`);
+  }
+});
+
+test('public labels do not leak internal vocabulary', () => {
+  // "program page" and "signup" describe the artifact, not the destination; a
+  // visitor is looking for Golden Girls, not for a page about Golden Girls.
+  for (const l of APPROVED_LINKS) {
+    assert.ok(
+      !/program page|signup|\bform\b/i.test(l.publicLabel),
+      `${l.id} public label "${l.publicLabel}" reads like an internal label`
+    );
+  }
+});
+
+test('every published link is an absolute URL on the real site', () => {
+  for (const g of publishedLinks()) {
+    for (const l of g.links) {
+      assert.ok(l.url.startsWith(`${SITE_ORIGIN}/`), `${l.id} -> ${l.url}`);
+    }
+  }
+});
+
+test('publishing covers every approved link exactly once', () => {
+  const published = publishedLinks().flatMap((g) => g.links.map((l) => l.id));
+  assert.equal(
+    published.length,
+    APPROVED_LINKS.length,
+    'a link was dropped or duplicated by grouping'
+  );
+  assert.deepEqual(dupes(published), []);
+  assert.deepEqual([...published].sort(), APPROVED_LINKS.map((l) => l.id).sort());
+});
+
+test('published groups come back in LINK_GROUPS order, empty ones omitted', () => {
+  const order = publishedLinks().map((g) => g.group);
+  const expected = LINK_GROUPS.map((g) => g.id).filter((id) =>
+    APPROVED_LINKS.some((l) => l.group === id)
+  );
+  assert.deepEqual(order, expected);
+  for (const g of publishedLinks()) {
+    assert.ok(g.links.length > 0, `group ${g.group} published with no links`);
+  }
 });

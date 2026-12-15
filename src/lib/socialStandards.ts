@@ -145,47 +145,168 @@ export const TERMINOLOGY: TermRule[] = [
 
 // ─── Links ────────────────────────────────────────────────────────────────
 
+export type LinkGroup = 'programs' | 'help' | 'connect' | 'partners' | 'more';
+
+/** Section order and headings for the public /links page. */
+export const LINK_GROUPS: { id: LinkGroup; label: string }[] = [
+  { id: 'programs', label: 'Programs' },
+  { id: 'help', label: 'Ways to help' },
+  { id: 'connect', label: 'Stay connected' },
+  { id: 'more', label: 'More' },
+  { id: 'partners', label: 'For partners and agencies' },
+];
+
 export interface ApprovedLink {
   id: string;
+  /** How staff refer to it internally. Never published. */
   label: string;
   /** Path only. Compose with `urlFor` so the origin is never retyped. */
   path: string;
+  /** Which section of the public links page it sits in. */
+  group: LinkGroup;
+  /** Visitor-facing label. Shown on josephcentergj.com/links. */
+  publicLabel: string;
+  /**
+   * One visitor-facing line. Optional on purpose: a blurb is a public claim
+   * about a program, so it is only filled where the claim is already a
+   * verified fact in this module. The rest ship label-only until somebody who
+   * owns the copy writes them — an invented blurb is exactly the kind of
+   * unsourced content this module exists to keep off the site.
+   */
+  blurb?: string;
+  /** Internal note for staff. Never published — `publishedLinks` drops it. */
   note?: string;
 }
 
 export const APPROVED_LINKS: ApprovedLink[] = [
-  { id: 'donate', label: 'Donate / monthly partnership', path: '/donate' },
+  {
+    id: 'donate',
+    label: 'Donate / monthly partnership',
+    path: '/donate',
+    group: 'help',
+    publicLabel: 'Give',
+    blurb: 'Make a one-time gift or become a monthly partner.',
+  },
   {
     id: 'newsletter',
     label: 'Newsletter and SMS signup',
     path: '/forms/stay-connected',
+    group: 'connect',
+    publicLabel: 'Get our updates',
+    blurb: 'By email, by text, or both.',
     note:
       'The handoff doc lists /newsletter. That is a redirect to this path, ' +
       'not a page, and it dies if the redirect is ever pruned — so the ' +
       'canonical path is used here. The form is newsletter AND SMS, which is ' +
       'why it is not called "newsletter signup".',
   },
-  { id: 'volunteer', label: 'Volunteer form', path: '/forms/volunteer' },
-  { id: 'referral', label: 'Referral form', path: '/forms/referral' },
-  { id: 'coffee-chat', label: 'Coffee Chat guest application', path: '/media/apply' },
+  {
+    id: 'volunteer',
+    label: 'Volunteer form',
+    path: '/forms/volunteer',
+    group: 'help',
+    publicLabel: 'Volunteer',
+  },
+  {
+    id: 'referral',
+    label: 'Referral form',
+    path: '/forms/referral',
+    group: 'partners',
+    publicLabel: 'Make a referral',
+  },
+  {
+    id: 'coffee-chat',
+    label: 'Coffee Chat guest application',
+    path: '/media/apply',
+    group: 'connect',
+    publicLabel: 'Be a Coffee Chat guest',
+  },
   {
     id: 'golden-girls',
     label: 'Golden Girls program page',
     path: '/programs/golden-girls',
+    group: 'programs',
+    publicLabel: 'Golden Girls',
     note: 'Required on any post about Golden Girls.',
   },
-  { id: 'day-shelter', label: 'Day Shelter program page', path: '/programs/day-shelter' },
-  { id: 'food-pantry', label: 'Food Pantry program page', path: '/programs/food-pantry' },
-  { id: 'family-center', label: 'Family Center program page', path: '/programs/family-center' },
+  {
+    id: 'day-shelter',
+    label: 'Day Shelter program page',
+    path: '/programs/day-shelter',
+    group: 'programs',
+    publicLabel: 'Day Shelter',
+    blurb: 'Open Tuesday through Friday, 9:00am – 1:00pm.',
+  },
+  {
+    id: 'food-pantry',
+    label: 'Food Pantry program page',
+    path: '/programs/food-pantry',
+    group: 'programs',
+    publicLabel: 'Food Pantry',
+  },
+  {
+    id: 'family-center',
+    label: 'Family Center program page',
+    path: '/programs/family-center',
+    group: 'programs',
+    publicLabel: 'Family Center',
+  },
   {
     id: 'ifs',
     label: 'Integrated Financial Services program page',
     path: '/programs/integrated-financial-services',
+    group: 'programs',
+    publicLabel: 'Integrated Financial Services',
+    blurb: 'Representative payee, VA fiduciary and guardianship services.',
     note: 'The slug is the full name, not "ifs".',
   },
-  { id: 'transparency', label: 'Transparency', path: '/transparency' },
-  { id: 'resources', label: 'Resources', path: '/resources' },
+  {
+    id: 'transparency',
+    label: 'Transparency',
+    path: '/transparency',
+    group: 'more',
+    publicLabel: 'Our financials',
+  },
+  {
+    id: 'resources',
+    label: 'Resources',
+    path: '/resources',
+    group: 'more',
+    publicLabel: 'Community resources',
+  },
 ];
+
+/** What the public links page is allowed to show about one destination. */
+export interface PublishedLink {
+  id: string;
+  label: string;
+  blurb?: string;
+  group: LinkGroup;
+  url: string;
+}
+
+/**
+ * The links page payload, grouped and in `LINK_GROUPS` order.
+ *
+ * Built by hand rather than by spreading each link, so adding an internal
+ * field to `ApprovedLink` cannot leak it: a new field is absent here until
+ * somebody adds it on purpose. `note` is the reason — those lines are
+ * reminders to staff about slugs and redirects, and one of them names a
+ * redirect we would rather nobody leaned on.
+ */
+export function publishedLinks(): { group: LinkGroup; label: string; links: PublishedLink[] }[] {
+  return LINK_GROUPS.map((g) => ({
+    group: g.id,
+    label: g.label,
+    links: APPROVED_LINKS.filter((l) => l.group === g.id).map((l) => ({
+      id: l.id,
+      label: l.publicLabel,
+      ...(l.blurb ? { blurb: l.blurb } : {}),
+      group: l.group,
+      url: urlFor(l.id),
+    })),
+  })).filter((g) => g.links.length > 0);
+}
 
 /** Patterns that must never appear in a caption. */
 export interface BannedLinkPattern {
