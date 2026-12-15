@@ -33,6 +33,7 @@ import {
   ListChecks,
   Landmark,
   HeartHandshake,
+  Hash,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -98,6 +99,9 @@ const ALL_NAV: NavItem[] = [
   { to: '/giving/thank-you', label: 'Thank-yous', icon: HeartHandshake, capability: 'taxData' },
   { to: '/banner', label: 'Site banner', icon: Megaphone, capability: 'banners' },
   { to: '/blog', label: 'Blog', icon: PenLine, capability: 'content' },
+  // Directly under Blog: same capability, and it is the reference you open
+  // while writing rather than a place that publishes anything.
+  { to: '/social', label: 'Social cheat sheet', icon: Hash, capability: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter' },
   // Next to Submissions in purpose but placed here with the other outbound
   // tools: this one sends mail, the inbox receives it.
