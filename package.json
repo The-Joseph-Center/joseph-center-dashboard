@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "dev:vite": "vite",
     "check:paths": "node scripts/check-no-local-paths.mjs",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "one-pager": "npx tsx scripts/social-one-pager.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",

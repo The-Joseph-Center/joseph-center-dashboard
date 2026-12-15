@@ -349,7 +349,8 @@ export const BANNED_LINK_PATTERNS: BannedLinkPattern[] = [
 
 export const LINK_RULES = [
   'Put the URL on its own line, with nothing after it — no trailing period.',
-  'Instagram captions do not make links clickable. Say "link in bio" and keep the bio link current.',
+  'Instagram captions do not make links clickable. Say "link in bio" — the bio points at ' +
+    '/links permanently, so there is nothing to update per post.',
   'Never use a shortened link unless the destination has been verified.',
   'Donate asks belong on giving posts. Celebration and thank-you posts get a "Learn more" link instead.',
 ] as const;
