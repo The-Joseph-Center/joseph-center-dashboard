@@ -264,11 +264,46 @@ export async function handler(event: {
      */
     const limit = whole(body.capLimit);
     if (limit > 0) {
+      /*
+       * Both cap boxes name a question on this same form, and both are free
+       * text. A name that matches no question fails silently: the lookup finds
+       * nothing and the figure reads zero. That is how the Angel Tree cap came
+       * to hold the string "98" — the number from the `alreadyCounted` box
+       * directly above it — while the estimate it feeds reported nothing for
+       * the whole of December, on a form that stops at 150 children.
+       *
+       * Checked against `fields` from this same request, so renaming a
+       * question and repointing the cap in one save still works.
+       */
+      const names = new Set(fields.map((f) => f.name!).filter(Boolean));
+      const countField = clean(body.capCountField, 80);
+      const estimateField = clean(body.capEstimateField, 80);
+      const bad = [
+        countField && !names.has(countField) ? ['Count this field', countField] : null,
+        estimateField && !names.has(estimateField) ? ['Use this answer as evidence', estimateField] : null,
+      ].filter(Boolean) as [string, string][];
+      if (bad.length) {
+        return {
+          statusCode: 400,
+          headers: JSON_HEADERS,
+          body: JSON.stringify({
+            error:
+              bad
+                .map(([box, value]) => `"${box}" is set to "${value}", which is not a question on this form.`)
+                .join(' ') +
+              ` These boxes take the name of a question, not a number. This form asks: ${
+                [...names].join(', ') || '(no questions yet)'
+              }.`,
+            badCapFields: bad.map(([, value]) => value),
+          }),
+        };
+      }
+
       set.cap = {
         limit,
-        ...(clean(body.capCountField, 80) ? { countField: clean(body.capCountField, 80) } : {}),
+        ...(countField ? { countField } : {}),
         alreadyCounted: whole(body.capAlreadyCounted),
-        ...(clean(body.capEstimateField, 80) ? { estimateField: clean(body.capEstimateField, 80) } : {}),
+        ...(estimateField ? { estimateField } : {}),
         ...(clean(body.capFullMessage, 1000) ? { fullMessage: clean(body.capFullMessage, 1000) } : {}),
       };
     } else {
