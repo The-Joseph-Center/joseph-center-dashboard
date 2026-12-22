@@ -76,7 +76,10 @@ url.searchParams.set('redirect_uri', REDIRECT);
 url.searchParams.set('response_type', 'code');
 url.searchParams.set('scope', SCOPE);
 url.searchParams.set('access_type', 'offline');
-url.searchParams.set('prompt', 'consent');       // force a refresh token every time
+// consent: force a refresh token every time. select_account: always show the
+// account chooser — with more than one Google account signed in, Google
+// otherwise picks the first, which is often not the JC one.
+url.searchParams.set('prompt', 'select_account consent');
 url.searchParams.set('code_challenge', challenge);
 url.searchParams.set('code_challenge_method', 'S256');
 
