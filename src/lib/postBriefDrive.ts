@@ -37,6 +37,7 @@ import {
   type Answers, type MediaRef, type PostStatus,
 } from './postBrief.ts';
 import { SHOT_CATEGORIES, LIBRARY_ROOT } from './photoLibrary.ts';
+import { REVIEW_ROOT } from './volunteerUpload.ts';
 
 /** The shared drive's root. Not a secret: it only works for people with access. */
 export const SHARED_DRIVE_ID = '0AMw1syIlY9ajUk9PVA';
@@ -409,5 +410,29 @@ export function copyInto(
   return call<{ id: string }>(token, `${API}/${encodeURIComponent(id)}/copy?${IN_DRIVE}&fields=id`, {
     method: 'POST',
     body: JSON.stringify({ name, parents: [to], description, appProperties }),
+  });
+}
+
+// ─── Volunteer uploads ────────────────────────────────────────────────────
+
+/** "Volunteer uploads — review first", at the top of the shared drive, outside the library. */
+export function ensureReview(token: string): Promise<string> {
+  return ensureFolder(token, SHARED_DRIVE_ID, REVIEW_ROOT);
+}
+
+/** Creates a folder under `parent` (no find-first — each send gets its own). */
+export async function createFolder(token: string, parent: string, name: string, description: string): Promise<string> {
+  const r = await call<{ id: string }>(token, `${API}?${IN_DRIVE}&fields=id`, {
+    method: 'POST',
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent], description }),
+  });
+  return r.id;
+}
+
+/** Sends a file or folder to the shared drive's trash — recoverable there for 30 days. */
+export function trashFile(token: string, id: string) {
+  return call(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&fields=id`, {
+    method: 'PATCH',
+    body: JSON.stringify({ trashed: true }),
   });
 }

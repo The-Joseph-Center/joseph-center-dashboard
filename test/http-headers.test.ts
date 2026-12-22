@@ -95,14 +95,28 @@ test('netlify.toml really does schedule the functions this suite treats as sched
   }
 });
 
-test('only the public endpoint skips the auth check', () => {
-  // An unauthenticated function on this host is a hole in Okta. There is
-  // exactly one that is meant to be open, and it is named here so a second one
-  // cannot be added without this failing first.
+test('only the public endpoints skip the auth check', () => {
+  // An unauthenticated function on this host is a hole in Okta. Each one that
+  // is meant to be open is named here, with why, so another cannot be added
+  // without this failing first.
+  //   public-links.ts      the /links page on the public site — read-only, public data
+  //   volunteer-upload.ts  volunteer photographers, who have no Okta account. It
+  //                        checks the secret from a personal link on every
+  //                        request, and can only add files for staff review.
   const open = functions.filter(
     (f) => !read(f).includes('verify-okta') && !scheduled.has(f)
   );
-  assert.deepEqual(open, ['public-links.ts']);
+  assert.deepEqual(open, ['public-links.ts', 'volunteer-upload.ts']);
+});
+
+test('the volunteer endpoint checks its link secret before doing anything', () => {
+  const src = read('volunteer-upload.ts');
+  const check = src.indexOf('looksLikeSecret(body.t)');
+  const lookup = src.indexOf('token_hash = ?');
+  assert.ok(check > 0 && lookup > check, 'shape check, then hashed lookup');
+  for (const action of ["'start'", "'submit'"]) {
+    assert.ok(src.indexOf(`body.action === ${action}`) > src.indexOf("if (status !== 'active')"), `${action} only for an active link`);
+  }
 });
 
 test('nothing behind Okta is publicly cacheable', () => {

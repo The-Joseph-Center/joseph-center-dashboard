@@ -91,7 +91,9 @@ export async function handler(event: {
         folderUrl: folderUrl(lib.folders[c.id]!),
         recent: lists[i]!.slice(0, 5).map((f) => ({ name: f.name, at: f.createdTime })),
       }));
-      return reply(200, { rootUrl: folderUrl(lib.root), categories });
+      const waiting = await turso().execute(`SELECT COUNT(*) AS n FROM volunteer_batches WHERE state IN ('review', 'failed')`)
+        .then((r) => Number(r.rows[0]!.n)).catch(() => 0);
+      return reply(200, { rootUrl: folderUrl(lib.root), categories, volunteerWaiting: waiting });
     } catch (err) {
       console.error('photo-library: read:', err);
       return reply(502, { error: 'Could not read the library. Try again in a moment.' });

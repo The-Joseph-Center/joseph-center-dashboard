@@ -2,6 +2,7 @@ import { requireCapability, denial } from './_lib/verify-okta';
 import { JSON_HEADERS } from './_lib/http';
 import { driveAccessToken, driveConfigured } from './_lib/google-drive';
 import { ensureTree, startUpload } from '../../src/lib/postBriefDrive';
+import { ourOrigin } from './_lib/origins';
 
 /**
  * Starts one photo or video upload for a post brief.
@@ -23,11 +24,6 @@ import { ensureTree, startUpload } from '../../src/lib/postBriefDrive';
 const MAX_BYTES = 2 * 1024 ** 3; // 2 GB — a long 4K phone video
 const MEDIA_EXT = /\.(jpe?g|png|heic|heif|webp|gif|mov|mp4|m4v|webm|3gp)$/i;
 
-function allowedOrigins(): Set<string> {
-  const list = ['https://dashboard.josephcentergj.com', process.env.URL, process.env.DEPLOY_PRIME_URL, process.env.DEPLOY_URL];
-  if (process.env.NETLIFY_DEV === 'true') list.push('http://localhost:8888');
-  return new Set(list.filter(Boolean).map((u) => u!.replace(/\/$/, '')));
-}
 
 function reply(statusCode: number, body: unknown) {
   return { statusCode, headers: JSON_HEADERS, body: JSON.stringify(body) };
@@ -44,8 +40,8 @@ export async function handler(event: {
   if (!auth.ok) return denial(auth);
   if (!auth.email) return reply(403, { error: 'Your sign-in carries no email address.' });
 
-  const origin = (event.headers.origin || event.headers.Origin || '').replace(/\/$/, '');
-  if (!allowedOrigins().has(origin)) return reply(403, { error: 'Uploads can only be started from the dashboard.' });
+  const origin = ourOrigin(event.headers);
+  if (!origin) return reply(403, { error: 'Uploads can only be started from the dashboard.' });
 
   if (!driveConfigured()) {
     return reply(503, { error: 'Photo uploads are not set up yet. Send the brief without them and mention you have photos.' });

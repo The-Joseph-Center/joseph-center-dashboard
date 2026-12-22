@@ -23,7 +23,21 @@ export interface UploadItem {
   preview?: string;
 }
 
-export function useDriveUploads(max = 50) {
+/** Starts one upload session and returns its URL. The default is a signed-in staff member's. */
+export type StartUpload = (file: File) => Promise<string>;
+
+async function staffStart(file: File): Promise<string> {
+  const res = await apiFetch('/.netlify/functions/post-brief-upload', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: file.name, mime: file.type, size: file.size }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.uploadUrl) throw new Error(data.error || 'Could not start the upload.');
+  return data.uploadUrl;
+}
+
+export function useDriveUploads(max = 50, start: StartUpload = staffStart) {
   const items = ref<UploadItem[]>([]);
   const files = new Map<string, File>();
   const pending: string[] = [];
@@ -63,14 +77,8 @@ export function useDriveUploads(max = 50) {
     item.sent = 0;
     item.error = undefined;
     try {
-      const res = await apiFetch('/.netlify/functions/post-brief-upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: file.name, mime: file.type, size: file.size }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.uploadUrl) throw new Error(data.error || 'Could not start the upload.');
-      const done = await uploadToDrive(file, data.uploadUrl, (sent) => { item.sent = sent; });
+      const url = await start(file);
+      const done = await uploadToDrive(file, url, (sent) => { item.sent = sent; });
       item.ref = { id: done.id, name: file.name, mime: file.type };
       item.state = 'done';
     } catch (err) {

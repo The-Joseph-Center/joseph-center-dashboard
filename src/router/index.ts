@@ -16,6 +16,8 @@ const FormsAdminPage = () => import('@/pages/FormsAdminPage.vue');
 const LetterQueuePage = () => import('@/pages/LetterQueuePage.vue');
 const PostBriefQueuePage = () => import('@/pages/PostBriefQueuePage.vue');
 const PhotoLibraryPage = () => import('@/pages/PhotoLibraryPage.vue');
+const VolunteerPhotosPage = () => import('@/pages/VolunteerPhotosPage.vue');
+const VolunteerUploadPage = () => import('@/pages/VolunteerUploadPage.vue');
 const TaxDataPage = () => import('@/pages/TaxDataPage.vue');
 const OtherGivingPage = () => import('@/pages/OtherGivingPage.vue');
 const ThankYouPage = () => import('@/pages/ThankYouPage.vue');
@@ -59,6 +61,7 @@ const routes = [
   { path: '/story', name: 'PostBrief', component: PostBriefPage, meta: { capability: 'postBrief' } },
   { path: '/story/queue', name: 'PostBriefQueue', component: PostBriefQueuePage, meta: { capability: 'content' } },
   { path: '/library', name: 'PhotoLibrary', component: PhotoLibraryPage, meta: { capability: 'content' } },
+  { path: '/library/volunteers', name: 'VolunteerPhotos', component: VolunteerPhotosPage, meta: { capability: 'content' } },
   { path: '/support', name: 'Support', component: SupportPage },
   // Admin-only. The guard below hides it; the billing Functions verify the same
   // group server-side, which is what actually protects it.
@@ -70,6 +73,9 @@ const routes = [
   { path: '/login', name: 'Login', component: LoginPage, meta: { public: true } },
   { path: '/login/callback', component: LoginCallback, meta: { public: true } },
   { path: '/forbidden', name: 'Forbidden', component: ForbiddenPage, meta: { public: true } },
+  // Volunteer photographers' upload page. Public: access is the secret in the
+  // link's #fragment, checked by volunteer-upload on every request.
+  { path: '/photos', name: 'VolunteerUpload', component: VolunteerUploadPage, meta: { public: true } },
   { path: '/:pathMatch(.*)*', name: 'NotFound', component: NotFound, meta: { public: true } },
 ];
 

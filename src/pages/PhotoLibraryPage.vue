@@ -23,6 +23,7 @@ const loading = ref(true);
 const error = ref('');
 const categories = ref<Category[]>([]);
 const rootUrl = ref('');
+const volunteerWaiting = ref(0);
 
 const pick = ref('');
 const recognizable = ref('');
@@ -53,7 +54,7 @@ async function load() {
     const res = await apiFetch('/.netlify/functions/photo-library');
     const d = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(d.error || String(res.status));
-    categories.value = d.categories; rootUrl.value = d.rootUrl;
+    categories.value = d.categories; rootUrl.value = d.rootUrl; volunteerWaiting.value = d.volunteerWaiting ?? 0;
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not load the library.';
   } finally {
@@ -112,9 +113,14 @@ async function addToLibrary() {
           Stories cleared to post can be copied in from the <RouterLink to="/story/queue">Story queue</RouterLink>.
         </p>
       </div>
-      <a v-if="rootUrl" class="btn btn--ghost" :href="rootUrl" target="_blank" rel="noopener">
-        <FolderOpen :size="16" aria-hidden="true" /> Open the library
-      </a>
+      <div class="head__go">
+        <RouterLink class="btn" :class="volunteerWaiting ? '' : 'btn--ghost'" to="/library/volunteers">
+          Volunteer photos<template v-if="volunteerWaiting"> · {{ volunteerWaiting }} to review</template>
+        </RouterLink>
+        <a v-if="rootUrl" class="btn btn--ghost" :href="rootUrl" target="_blank" rel="noopener">
+          <FolderOpen :size="16" aria-hidden="true" /> Open the library
+        </a>
+      </div>
     </div>
 
     <p v-if="loading" class="state">Loading…</p>
@@ -222,6 +228,7 @@ async function addToLibrary() {
 
 .head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; justify-content: space-between; margin-bottom: 1rem; }
 .head__lead { font-size: 1.05rem; margin: 0 0 .25rem; }
+.head__go { display: flex; gap: .5rem; flex-wrap: wrap; }
 .head__sub { font-size: .8125rem; color: var(--color-text-secondary); margin: 0; max-width: 75ch; line-height: 1.5; }
 
 .add { margin-bottom: 1rem; max-width: 48rem; }

@@ -7,6 +7,7 @@ import { ensureTree, filingPlan, getFile, fileBrief, folderLabel } from '../../s
 import { answerLines } from '../../src/lib/postBriefQueue';
 import { Resend } from 'resend';
 import { newBriefEmail } from './_lib/post-brief-email';
+import { contentTeamRecipients, NOTIFY_FROM } from './_lib/content-team';
 
 /**
  * Receives a post brief and files its media in the shared drive.
@@ -32,16 +33,6 @@ import { newBriefEmail } from './_lib/post-brief-email';
 
 const QUEUE_URL = 'https://dashboard.josephcentergj.com/story/queue';
 
-/**
- * Who hears about new briefs: POST_BRIEF_NOTIFY_TO, a comma-separated list,
- * or else the person who builds the posts — at the org address, never a
- * personal one.
- */
-function recipients(): string[] {
-  const list = (process.env.POST_BRIEF_NOTIFY_TO ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  return list.length ? list : ['ephifer@josephcentergj.com'];
-}
-
 async function notify(o: {
   id: number; state: 'ready' | 'hold' | 'failed'; answers: Parameters<typeof answerLines>[0]; sender: string;
   postability: ReturnType<typeof filingPlan>['postability']; folderUrl: string | null;
@@ -54,10 +45,9 @@ async function notify(o: {
       postability: o.postability, lines: answerLines(o.answers), mediaCount: o.mediaCount,
       coffeeChat: o.coffeeChat, folderUrl: o.folderUrl, queueUrl: QUEUE_URL,
     });
-    const from = process.env.QUOTE_REVIEW_FROM_EMAIL || 'no-reply@josephcentergj.com';
     const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
-      from: `The Joseph Center Dashboard <${from}>`,
-      to: recipients(),
+      from: NOTIFY_FROM(),
+      to: contentTeamRecipients(),
       replyTo: o.sender,
       subject: mail.subject,
       html: mail.html,
