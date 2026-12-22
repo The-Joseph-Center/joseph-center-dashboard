@@ -34,6 +34,7 @@ import {
   Landmark,
   HeartHandshake,
   Hash,
+  Camera,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -86,6 +87,9 @@ interface NavItem {
 // capability, so hiding an item is a courtesy rather than the control.
 const ALL_NAV: NavItem[] = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, capability: 'myCard' },
+  // Second, because it is the one tool every staff member has and the one most
+  // of them will ever use: the stories worth posting happen on the floor.
+  { to: '/story', label: 'Send a story', icon: Camera, capability: 'postBrief' },
   { to: '/analytics', label: 'Analytics', icon: BarChart3, capability: 'analytics' },
   // Directly under Analytics: the live figures and the finished months are the
   // same question asked over two timescales.

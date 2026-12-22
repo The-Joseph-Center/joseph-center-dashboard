@@ -551,3 +551,101 @@ export function suggestedSlots(raw: Answers): RhythmSlot['day'][] {
 
   return WEEKLY_RHYTHM.map((s) => s.day).filter((d) => days.has(d));
 }
+
+// ─── Checking a submission ────────────────────────────────────────────────
+
+/** Longest answer accepted, by kind. Generous; these stop abuse, not people. */
+export const LIMITS = { text: 200, longtext: 4000, email: 200, media: 30 } as const;
+
+export interface AnswerProblem {
+  id: string;
+  message: string;
+}
+
+export interface CheckedAnswers {
+  ok: boolean;
+  /** Only known questions, only shown ones, trimmed. Safe to store. */
+  answers: Answers;
+  problems: AnswerProblem[];
+}
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function isRealDate(s: string): boolean {
+  if (!DATE_RE.test(s)) return false;
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+function asMediaRef(x: unknown): MediaRef | null {
+  if (!x || typeof x !== 'object') return null;
+  const o = x as Record<string, unknown>;
+  if (typeof o.id !== 'string' || !/^[\w-]{10,200}$/.test(o.id)) return null;
+  const name = typeof o.name === 'string' ? o.name.slice(0, 200) : '';
+  const mime = typeof o.mime === 'string' ? o.mime.slice(0, 100) : '';
+  return { id: o.id, name, mime };
+}
+
+/**
+ * Judges a submission as the server must: nothing from the browser is
+ * trusted. Unknown keys are dropped, every value is checked against its
+ * question's kind and options, answers to questions that are not shown are
+ * removed, and every required question that is shown must be answered.
+ *
+ * The same function the page could use to explain itself, so the two can
+ * never disagree about what is acceptable.
+ */
+export function checkAnswers(input: unknown): CheckedAnswers {
+  const problems: AnswerProblem[] = [];
+  const raw = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
+  const clean: Answers = {};
+
+  for (const q of QUESTIONS) {
+    const v = raw[q.id];
+    if (v === undefined || v === null || v === '') continue;
+    const offered = new Set((q.options ?? []).map((o) => o.value));
+
+    switch (q.kind) {
+      case 'choice':
+        if (typeof v === 'string' && offered.has(v)) clean[q.id] = v;
+        else problems.push({ id: q.id, message: 'That is not one of the choices.' });
+        break;
+      case 'multi':
+        if (Array.isArray(v) && v.every((x) => typeof x === 'string' && offered.has(x))) {
+          const unique = [...new Set(v as string[])];
+          if (unique.length) clean[q.id] = unique;
+        } else problems.push({ id: q.id, message: 'One of those is not a choice.' });
+        break;
+      case 'text':
+      case 'longtext':
+      case 'email': {
+        if (typeof v !== 'string') { problems.push({ id: q.id, message: 'Expected text.' }); break; }
+        const t = v.trim();
+        const max = LIMITS[q.kind];
+        if (t.length > max) problems.push({ id: q.id, message: `Please keep this under ${max} characters.` });
+        else if (t) clean[q.id] = t;
+        break;
+      }
+      case 'date':
+        if (typeof v === 'string' && isRealDate(v)) clean[q.id] = v;
+        else problems.push({ id: q.id, message: 'That is not a date.' });
+        break;
+      case 'media': {
+        if (!Array.isArray(v)) { problems.push({ id: q.id, message: 'Expected a list of files.' }); break; }
+        if (v.length > LIMITS.media) { problems.push({ id: q.id, message: `Up to ${LIMITS.media} files, please.` }); break; }
+        const refs = v.map(asMediaRef);
+        if (refs.some((r) => r === null)) { problems.push({ id: q.id, message: 'One of the files is not recognised.' }); break; }
+        const seen = new Set<string>();
+        const unique = (refs as MediaRef[]).filter((r) => !seen.has(r.id) && seen.add(r.id));
+        if (unique.length) clean[q.id] = unique;
+        break;
+      }
+    }
+  }
+
+  const answers = pruneHidden(clean);
+  for (const id of missingAnswers(answers)) {
+    problems.push({ id, message: 'This one is needed.' });
+  }
+  return { ok: problems.length === 0, answers, problems };
+}

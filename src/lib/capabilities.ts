@@ -21,6 +21,7 @@ export type Capability =
   | 'support'    // raise a support request
   | 'analytics'  // site analytics
   | 'content'    // blog, newsletter and post-building tools (in progress)
+  | 'postBrief'  // send in a story, photos and video for a social post — everyone
   | 'staffAdmin'  // edit anyone's public staff details, create cards
   | 'reconcileMutes' // silence a row in the weekly staff report — Web Developer only
   | 'submissions' // the form inbox — which forms is decided per form, below
@@ -122,6 +123,11 @@ export const RULES: Record<Capability, string[] | '*'> = {
   // who act on it.
   analytics: [ADMIN_GROUP, 'Social Media & Content'],
   content: [DEV, ADMIN_GROUP, 'Social Media & Content'],
+  // Everyone. The stories worth posting happen at the front desk, in the
+  // pantry and at the shelter, to staff who will never open the blog tools —
+  // the point of the brief is to reach them. Working the queue of briefs is
+  // `content`; sending one is not.
+  postBrief: '*',
   // Its own capability rather than folding into billing, so onboarding can be
   // delegated later without also handing over the invoices.
   staffAdmin: [ADMIN_GROUP],
@@ -214,6 +220,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   support: 'Raise a support request',
   analytics: 'Site analytics',
   content: 'Blog and post-building tools',
+  postBrief: 'Send in a story, photos and video for social media',
   staffAdmin: 'Edit anyone\u2019s staff card; create and remove cards',
   reconcileMutes: 'Silence a row in the weekly staff report',
   submissions: 'The form inbox (which forms is decided per form)',

@@ -12,9 +12,15 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { Send, Mail, CheckCircle, AlertTriangle, History } from 'lucide-vue-next';
 import DashboardLayout from '@/components/layout/DashboardLayout.vue';
 import { apiFetch } from '@/lib/api';
+import { useRoute } from 'vue-router';
 
-const name = ref('');
-const email = ref('');
+// A post brief whose subject would like to talk with Mona links here with
+// ?name=&email=, so the invitation starts filled in. Nothing is sent until the
+// sender previews and presses send, exactly as when typed by hand.
+const route = useRoute();
+const fromLink = (v: unknown) => (typeof v === 'string' ? v.slice(0, 200) : '');
+const name = ref(fromLink(route.query.name));
+const email = ref(fromLink(route.query.email));
 
 const subject = ref('');
 const html = ref('');
