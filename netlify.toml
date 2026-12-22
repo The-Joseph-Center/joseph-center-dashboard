@@ -40,6 +40,11 @@
   # does fail occasionally, and a month's score cannot be taken afterwards.
   schedule = "0 14 2-28 * *"
 
+[functions."incoming-cleanup"]
+  # 09:30 UTC — the small hours in Grand Junction, when nobody is mid-upload.
+  # Trashes uploads left unsent for two weeks; see src/lib/incomingCleanup.ts.
+  schedule = "30 9 * * *"
+
 [functions."monthly-report"]
   # From the 3rd, after analytics has settled the previous month's last days.
   # Exits straight away once the month is written.

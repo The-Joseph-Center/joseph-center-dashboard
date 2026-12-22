@@ -436,3 +436,23 @@ export function trashFile(token: string, id: string) {
     body: JSON.stringify({ trashed: true }),
   });
 }
+
+// ─── Incoming clean-up ────────────────────────────────────────────────────
+
+/** Every (untrashed) file in `parent` this app can see, with who uploaded it. */
+export async function listUploads(token: string, parent: string): Promise<{ id: string; name: string; createdTime: string; uploadedBy: string | null }[]> {
+  const out: { id: string; name: string; createdTime: string; uploadedBy: string | null }[] = [];
+  let page = '';
+  do {
+    const q = encodeURIComponent(`${quoted(parent)} in parents and mimeType != '${FOLDER_MIME}' and trashed = false`);
+    const r = await call<{ files: { id: string; name: string; createdTime: string; appProperties?: Record<string, string> }[]; nextPageToken?: string }>(
+      token,
+      `${API}?q=${q}&corpora=drive&driveId=${SHARED_DRIVE_ID}&includeItemsFromAllDrives=true&${IN_DRIVE}` +
+        `&pageSize=1000&fields=nextPageToken,files(id,name,createdTime,appProperties)` +
+        (page ? `&pageToken=${encodeURIComponent(page)}` : '')
+    );
+    out.push(...r.files.map((f) => ({ id: f.id, name: f.name, createdTime: f.createdTime, uploadedBy: f.appProperties?.uploadedBy ?? null })));
+    page = r.nextPageToken ?? '';
+  } while (page);
+  return out;
+}
