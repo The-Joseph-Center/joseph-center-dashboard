@@ -269,10 +269,18 @@ function report(run: Run | null, who: string) {
 current = await sessions('');
 const profile = mkdtempSync(join(tmpdir(), 'drive-spike-'));
 const edge = spawn(EDGE, ['--headless=new', '--disable-gpu', '--no-first-run', `--user-data-dir=${profile}`, ORIGIN], { stdio: 'ignore' });
+const edgeExited = new Promise<void>((r) => edge.once('exit', () => r()));
 const edgeRun = await waitForRun(180_000);
-edge.kill();
-rmSync(profile, { recursive: true, force: true });
 report(edgeRun, 'Headless Edge (Chromium)');
+// Edge keeps writing to its profile while it shuts down, so wait for it to
+// exit before removing the profile — and never let tidying up lose a result.
+edge.kill();
+await Promise.race([edgeExited, new Promise((r) => setTimeout(r, 5000))]);
+try {
+  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+} catch {
+  console.log(`  (Could not remove the throwaway browser profile at ${profile}; the system clears it.)`);
+}
 
 // ─── 5. Optionally Safari (WebKit — what an iPhone runs) ─────────────────
 
