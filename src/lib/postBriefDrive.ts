@@ -36,6 +36,7 @@ import {
   COFFEE_CHAT_PROGRAMS, postability, pruneHidden,
   type Answers, type MediaRef, type PostStatus,
 } from './postBrief.ts';
+import { SHOT_CATEGORIES, LIBRARY_ROOT } from './photoLibrary.ts';
 
 /** The shared drive's root. Not a secret: it only works for people with access. */
 export const SHARED_DRIVE_ID = '0AMw1syIlY9ajUk9PVA';
@@ -291,11 +292,14 @@ export function getFile(token: string, id: string): Promise<UploadedFile> {
   return call<UploadedFile>(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&fields=id,parents,mimeType,size,appProperties`);
 }
 
-/** Moves a file out of Incoming into its brief's folder, renamed. */
-export function fileInto(token: string, id: string, from: string, to: string, name: string, description: string) {
+/** Moves a file out of Incoming into its folder, renamed. */
+export function fileInto(
+  token: string, id: string, from: string, to: string, name: string, description: string,
+  appProperties?: Record<string, string>,
+) {
   return call(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&addParents=${to}&removeParents=${from}&fields=id`, {
     method: 'PATCH',
-    body: JSON.stringify({ name, description }),
+    body: JSON.stringify({ name, description, ...(appProperties ? { appProperties } : {}) }),
   });
 }
 
@@ -365,4 +369,45 @@ export async function fileBrief(
       `Post brief #${id} · original name: ${f.ref.name || 'unknown'} · sent by ${sender}`);
   }
   return { folderId, folderUrl: folderUrl(folderId), missing };
+}
+
+// ─── The photo library ────────────────────────────────────────────────────
+
+export interface Library { root: string; folders: Record<string, string> }
+
+/** "Library — use any time" and one folder per shot-list category, created on first use. */
+export async function ensureLibrary(token: string): Promise<Library> {
+  const root = await ensureFolder(token, SHARED_DRIVE_ID, LIBRARY_ROOT);
+  const ids = await Promise.all(SHOT_CATEGORIES.map((c) => ensureFolder(token, root, c.folder)));
+  return { root, folders: Object.fromEntries(SHOT_CATEGORIES.map((c, i) => [c.id, ids[i]!])) };
+}
+
+export interface MediaFile { id: string; name: string; mimeType: string; createdTime: string }
+
+/** The (untrashed) files directly inside `parent` that this app can see, newest first. */
+export async function listMedia(token: string, parent: string): Promise<MediaFile[]> {
+  const out: MediaFile[] = [];
+  let page = '';
+  do {
+    const q = encodeURIComponent(`${quoted(parent)} in parents and mimeType != '${FOLDER_MIME}' and trashed = false`);
+    const r = await call<{ files: MediaFile[]; nextPageToken?: string }>(
+      token,
+      `${API}?q=${q}&corpora=drive&driveId=${SHARED_DRIVE_ID}&includeItemsFromAllDrives=true&${IN_DRIVE}` +
+        `&orderBy=createdTime desc&pageSize=1000&fields=nextPageToken,files(id,name,mimeType,createdTime)` +
+        (page ? `&pageToken=${encodeURIComponent(page)}` : '')
+    );
+    out.push(...r.files);
+    page = r.nextPageToken ?? '';
+  } while (page);
+  return out;
+}
+
+/** Copies a file into `to` under a new name. The original stays where it was. */
+export function copyInto(
+  token: string, id: string, to: string, name: string, description: string, appProperties: Record<string, string>,
+) {
+  return call<{ id: string }>(token, `${API}/${encodeURIComponent(id)}/copy?${IN_DRIVE}&fields=id`, {
+    method: 'POST',
+    body: JSON.stringify({ name, parents: [to], description, appProperties }),
+  });
 }

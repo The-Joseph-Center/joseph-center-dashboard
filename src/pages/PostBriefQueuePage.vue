@@ -12,6 +12,7 @@ import { apiFetch } from '@/lib/api';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { STATE_LABELS, STALE_AFTER_DAYS, daysSince, type QueueState, type ActionId, type FolderCheck } from '@/lib/postBriefQueue';
 import type { CoffeeChatHandoff, Postability } from '@/lib/postBrief';
+import { SHOT_CATEGORIES } from '@/lib/photoLibrary';
 
 interface LogEntry { at: number; by: string; action: string; note: string | null }
 interface Brief {
@@ -23,6 +24,7 @@ interface Brief {
   mediaCount: number; hasVideo: boolean; slots: string[];
   coffeeChat: CoffeeChatHandoff | null; coffeeChatStatus: 'invited' | 'not-now' | null;
   actions: ActionId[]; log: LogEntry[];
+  library: { category: string } | null;
 }
 interface ActionInfo { label: string; notePrompt: string | null; noteRequired: boolean }
 
@@ -68,7 +70,50 @@ const ACTION_WORDS: Record<string, string> = {
   claim: 'took this on', release: 'let it go', clear: 'cleared it', hold: 'put it on hold',
   posted: 'marked it posted', unused: 'set it aside', reopen: 'brought it back', refile: 'filed it again',
   note: 'noted', 'coffee-invited': 'sent the Coffee Chat invitation', 'coffee-not-now': 'held off on Coffee Chat',
+  library: 'added photos to the photo library',
 };
+
+// ─── Copying a cleared brief's photos into the photo library ─────────────
+interface LibFile { id: string; name: string; mimeType: string; on: boolean }
+const lib = ref<{ id: number; files: LibFile[]; category: string; confirmed: boolean; loading: boolean; error: string } | null>(null);
+
+async function openLibrary(b: Brief) {
+  lib.value = { id: b.id, files: [], category: b.library?.category ?? 'building', confirmed: false, loading: true, error: '' };
+  try {
+    const res = await apiFetch(`/.netlify/functions/photo-library?brief=${b.id}`);
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || String(res.status));
+    if (!d.eligible?.ok) throw new Error(d.eligible?.reason || 'These photos cannot go in the library.');
+    if (lib.value?.id === b.id) lib.value.files = (d.files as Omit<LibFile, 'on'>[]).map((f) => ({ ...f, on: true }));
+  } catch (e) {
+    if (lib.value?.id === b.id) lib.value.error = e instanceof Error ? e.message : 'Could not load the photos.';
+  } finally {
+    if (lib.value?.id === b.id) lib.value.loading = false;
+  }
+}
+
+async function saveLibrary(b: Brief) {
+  const l = lib.value;
+  if (!l || l.id !== b.id) return;
+  busy.value = b.id; l.error = '';
+  try {
+    const res = await apiFetch('/.netlify/functions/photo-library', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'from-brief', briefId: b.id, category: l.category, confirmed: l.confirmed,
+        fileIds: l.files.filter((f) => f.on).map((f) => f.id) }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || String(res.status));
+    const where = SHOT_CATEGORIES.find((c) => c.id === l.category)?.folder ?? 'the library';
+    lib.value = null;
+    await load();
+    messages.value[b.id] = { text: `Copied ${d.added} into ${where}.`, bad: false };
+  } catch (e) {
+    l.error = e instanceof Error ? e.message : 'Could not copy them.';
+  } finally {
+    busy.value = null;
+  }
+}
 
 const summary = computed(() => {
   const c = counts.value;
@@ -207,8 +252,39 @@ const primary = (a: ActionId) => ['clear', 'posted', 'refile'].includes(a);
           v-for="a in b.actions" :key="a" class="btn" :class="primary(a) ? '' : 'btn--ghost'"
           :disabled="busy === b.id" @click="start(b, a)"
         >{{ b.claimedBy && b.claimedBy !== me && a === 'claim' ? 'Take it over' : actionInfo[a]?.label ?? a }}</button>
+        <button v-if="b.library && lib?.id !== b.id" class="btn btn--ghost" :disabled="busy === b.id" @click="openLibrary(b)">
+          Add to library
+        </button>
         <Loader2 v-if="busy === b.id" :size="16" class="spin" aria-label="Saving" />
       </div>
+
+      <form v-if="lib?.id === b.id" class="ask libpick" @submit.prevent="saveLibrary(b)">
+        <p class="libpick__lead">Copy photos into the "use any time" photo library. This brief's folder stays as it is.</p>
+        <p v-if="lib.loading" class="muted">Loading its photos…</p>
+        <template v-else-if="lib.files.length">
+          <fieldset class="libpick__files">
+            <legend>Which ones? (open the folder to look)</legend>
+            <label v-for="f in lib.files" :key="f.id"><input v-model="f.on" type="checkbox" /> {{ f.name }}</label>
+          </fieldset>
+          <label class="libpick__cat">Into
+            <select v-model="lib.category">
+              <option v-for="c in SHOT_CATEGORIES" :key="c.id" :value="c.id">{{ c.folder }}</option>
+            </select>
+          </label>
+          <label class="libpick__ok">
+            <input v-model="lib.confirmed" type="checkbox" />
+            Everyone recognizable in these can be posted again over the next year, by whoever is posting.
+          </label>
+        </template>
+        <p v-if="lib.error" class="msg msg--bad" role="status">{{ lib.error }}</p>
+        <div class="ask__row">
+          <button v-if="lib.files.length" class="btn" type="submit"
+            :disabled="busy === b.id || !lib.confirmed || !lib.files.some((f) => f.on)">
+            Copy {{ lib.files.filter((f) => f.on).length }} to the library
+          </button>
+          <button class="link" type="button" @click="lib = null">Cancel</button>
+        </div>
+      </form>
 
       <form v-if="asking?.id === b.id" class="ask" @submit.prevent="run(b, asking!.action, note)">
         <label :for="`note-${b.id}`">{{ actionInfo[asking.action]?.notePrompt }}</label>
@@ -297,6 +373,14 @@ const primary = (a: ActionId) => ['clear', 'posted', 'refile'].includes(a);
 .ask__row { display: flex; gap: 1rem; align-items: center; }
 
 .msg { font-size: .8125rem; margin: .6rem 0 0; }
+.muted { color: var(--color-text-secondary); font-size: .8125rem; margin: 0; }
+.libpick { border-top: 1px solid var(--color-border); padding-top: .75rem; font-size: .8125rem; }
+.libpick__lead { margin: 0; }
+.libpick__files { border: 0; padding: 0; margin: 0; display: grid; gap: .25rem; }
+.libpick__files legend { font-weight: 600; padding: 0; margin-bottom: .25rem; }
+.libpick__files label, .libpick__ok { display: flex; gap: .45rem; align-items: baseline; overflow-wrap: anywhere; }
+.libpick__cat { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.libpick__cat select { padding: .35rem .5rem; font: inherit; border: 1px solid var(--color-border); border-radius: var(--border-radius); background: var(--color-surface); color: var(--color-text); }
 .msg--bad { color: #8a1f1f; }
 
 .more { margin-top: .9rem; font-size: .8125rem; }

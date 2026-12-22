@@ -15,6 +15,7 @@ const SubmissionsPage = () => import('@/pages/SubmissionsPage.vue');
 const FormsAdminPage = () => import('@/pages/FormsAdminPage.vue');
 const LetterQueuePage = () => import('@/pages/LetterQueuePage.vue');
 const PostBriefQueuePage = () => import('@/pages/PostBriefQueuePage.vue');
+const PhotoLibraryPage = () => import('@/pages/PhotoLibraryPage.vue');
 const TaxDataPage = () => import('@/pages/TaxDataPage.vue');
 const OtherGivingPage = () => import('@/pages/OtherGivingPage.vue');
 const ThankYouPage = () => import('@/pages/ThankYouPage.vue');
@@ -57,6 +58,7 @@ const routes = [
   { path: '/coffee-chat-invite', name: 'CoffeeChatInvite', component: CoffeeChatInvitePage, meta: { capability: 'coffeeChatInvite' } },
   { path: '/story', name: 'PostBrief', component: PostBriefPage, meta: { capability: 'postBrief' } },
   { path: '/story/queue', name: 'PostBriefQueue', component: PostBriefQueuePage, meta: { capability: 'content' } },
+  { path: '/library', name: 'PhotoLibrary', component: PhotoLibraryPage, meta: { capability: 'content' } },
   { path: '/support', name: 'Support', component: SupportPage },
   // Admin-only. The guard below hides it; the billing Functions verify the same
   // group server-side, which is what actually protects it.

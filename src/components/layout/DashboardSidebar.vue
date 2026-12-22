@@ -36,6 +36,7 @@ import {
   Hash,
   Camera,
   Images,
+  BookImage,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -108,6 +109,8 @@ const ALL_NAV: NavItem[] = [
   // while writing rather than a place that publishes anything.
   // Where the briefs from "Send a story" wait to be built into posts.
   { to: '/story/queue', label: 'Story queue', icon: Images, capability: 'content' },
+  // The fallback when no story came in: photos to post any time.
+  { to: '/library', label: 'Photo library', icon: BookImage, capability: 'content' },
   { to: '/social', label: 'Social cheat sheet', icon: Hash, capability: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter' },
   // Next to Submissions in purpose but placed here with the other outbound

@@ -3,11 +3,12 @@ import { JSON_HEADERS } from './_lib/http';
 import { turso } from './_lib/staff-directory';
 import { driveAccessToken, driveConfigured } from './_lib/google-drive';
 import { coffeeChatHandoff, suggestedSlots, type Answers, type MediaRef, type Postability } from '../../src/lib/postBrief';
+import { suggestCategory } from '../../src/lib/photoLibrary';
 import {
   ensureTree, filingPlan, fileBrief, folderLabel, locate, moveInto, childFolders, type Tree,
 } from '../../src/lib/postBriefDrive';
 import {
-  ACTIONS, FOLDER_STATES, OPEN_STATES, answerLines, availableActions, checkFolder, decide, isFolderState,
+  ACTIONS, FOLDER_STATES, OPEN_STATES, answerLines, availableActions, checkFolder, decide, isFolderState, libraryEligible,
   isStuck, sortQueue, type BriefFacts, type CoffeeChatStatus, type FolderState, type QueueState,
 } from '../../src/lib/postBriefQueue';
 
@@ -145,6 +146,8 @@ export async function handler(event: {
         coffeeChat: coffeeChatHandoff(f.answers),
         coffeeChatStatus: r.coffee_chat,
         actions: availableActions(f, me),
+        // Whether its photos may be copied into the photo library, and where they likely go.
+        library: libraryEligible(f).ok && r.folder_id ? { category: suggestCategory(f.answers.programs) } : null,
         log: history,
       };
     }));

@@ -253,3 +253,23 @@ export function daysSince(eventDate: string | null, today: Date): number | null 
   const now = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((now - then) / 86_400_000);
 }
+
+// ─── Into the photo library ───────────────────────────────────────────────
+
+/**
+ * Whether a brief's photos may be copied into the "use any time" library.
+ *
+ * Only once the brief is cleared to post — ready or posted, and either clear
+ * from the start or cleared by a person with a note. Never with children in
+ * them: a guardian agreed to one post, not to a year of reuse. The person
+ * copying still confirms the people in them can be posted again.
+ */
+export function libraryEligible(f: Pick<BriefFacts, 'state' | 'answers' | 'everCleared'>): { ok: true } | { ok: false; reason: string } {
+  const a = pruneHidden(f.answers);
+  const media = Array.isArray(a.media) ? (a.media as MediaRef[]) : [];
+  if (!media.length) return { ok: false, reason: 'This brief has no photos.' };
+  if (f.state !== 'ready' && f.state !== 'posted') return { ok: false, reason: 'Only a brief cleared to post can add to the library.' };
+  if (postability(a).status !== 'clear' && !f.everCleared) return { ok: false, reason: 'Clear this brief first, saying what you checked.' };
+  if (a.children === 'yes') return { ok: false, reason: 'Photos with children stay out of the library — their guardian agreed to one post.' };
+  return { ok: true };
+}

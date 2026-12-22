@@ -158,3 +158,88 @@ export const PHOTO_SPECS: { label: string; text: string }[] = [
 
 export const totals = () =>
   SHOT_CATEGORIES.reduce((t, c) => ({ photos: t.photos + c.photos, clips: t.clips + c.clips }), { photos: 0, clips: 0 });
+
+// ─── The library in the shared drive ──────────────────────────────────────
+//
+// "Library — use any time/" sits at the top of the shared drive beside "Post
+// briefs/", with one folder per category above, named exactly as the shot
+// list heads them. Metricool picks from these folders directly.
+//
+// The app holds `drive.file`, so it sees only files it put there itself.
+// Files dropped into these folders by hand are still in Drive and usable from
+// Metricool, but the dashboard cannot count them — so adding through the
+// dashboard is the way that keeps the counts honest.
+
+export const LIBRARY_ROOT = 'Library — use any time';
+
+export function category(id: string): ShotCategory | undefined {
+  return SHOT_CATEGORIES.find((c) => c.id === id);
+}
+
+/**
+ * A library file's name: category, the month it was added, a number.
+ * "Day Shelter 2026-12 007.jpg" — searchable by program in Metricool, and
+ * still recognizable once dragged out of its folder.
+ */
+export function libraryFileName(cat: ShotCategory, added: Date, n: number, ext: string): string {
+  const month = `${added.getFullYear()}-${String(added.getMonth() + 1).padStart(2, '0')}`;
+  return `${cat.folder} ${month} ${String(n).padStart(3, '0')}${ext}`;
+}
+
+/** Whether a photo can be recognized, and on what grounds it may be reused. */
+export const RECOGNIZABLE_OPTIONS = [
+  { value: 'no', label: 'Nobody can be recognized', hint: 'Hands, backs, the room, the food, the building.' },
+  { value: 'release', label: 'Yes, and everyone recognizable has agreed', hint: 'A guest with a media release on file, or staff and volunteers who said yes.' },
+  { value: 'unsure', label: "Yes, and I'm not sure everyone has agreed", hint: '' },
+] as const;
+
+export const CHILDREN_OPTIONS = [
+  { value: 'none', label: 'No children', hint: '' },
+  { value: 'guardian', label: 'Yes, and a parent or guardian agreed to ongoing use', hint: '' },
+  { value: 'unsure', label: "Yes, and I'm not sure a parent or guardian agreed", hint: '' },
+] as const;
+
+export type Recognizable = (typeof RECOGNIZABLE_OPTIONS)[number]['value'];
+export type Children = (typeof CHILDREN_OPTIONS)[number]['value'];
+
+/**
+ * Whether a batch may go into the library. Stricter than a one-off post: a
+ * library photo is reused for a year or more, by whoever is posting that day,
+ * long after anyone remembers who agreed to what.
+ */
+export function libraryConsent(recognizable: string, children: string): { ok: true; note: string } | { ok: false; reason: string } {
+  const r = RECOGNIZABLE_OPTIONS.find((o) => o.value === recognizable);
+  const c = CHILDREN_OPTIONS.find((o) => o.value === children);
+  if (!r) return { ok: false, reason: 'Say whether anyone can be recognized.' };
+  if (!c) return { ok: false, reason: 'Say whether any children are in them.' };
+  if (r.value === 'unsure') return { ok: false, reason: 'Check with the people in them first — or pick photos where nobody can be recognized.' };
+  if (c.value === 'unsure') return { ok: false, reason: "Leave out photos with children until a parent or guardian's OK is confirmed." };
+  return { ok: true, note: `${r.label}. ${c.label}.` };
+}
+
+/** Counts by kind, from Drive's MIME types. */
+export function countMedia(files: { mimeType: string }[]): { photos: number; clips: number } {
+  let photos = 0, clips = 0;
+  for (const f of files) {
+    if (f.mimeType.startsWith('image/')) photos++;
+    else if (f.mimeType.startsWith('video/')) clips++;
+  }
+  return { photos, clips };
+}
+
+/** The story form's program names → library category, for a suggested default. */
+const CATEGORY_FOR_PROGRAM: Record<string, string> = {
+  'Family Center / Parent Advocacy': 'family-center',
+  'Day Shelter': 'day-shelter',
+  'Food Pantry / Daily Meals': 'food-pantry',
+  'Integrated Financial Services': 'ifs',
+  'Golden Girls': 'golden-girls',
+  'Events & Outreach': 'seasons',
+};
+
+/** Where a story's photos most likely belong; the person copying them can change it. */
+export function suggestCategory(programs: unknown): string {
+  const list = Array.isArray(programs) ? programs : [];
+  for (const p of list) if (typeof p === 'string' && CATEGORY_FOR_PROGRAM[p]) return CATEGORY_FOR_PROGRAM[p]!;
+  return 'building';
+}
