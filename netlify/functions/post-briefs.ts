@@ -3,7 +3,7 @@ import { JSON_HEADERS } from './_lib/http';
 import { turso } from './_lib/staff-directory';
 import { driveAccessToken, driveConfigured } from './_lib/google-drive';
 import { checkAnswers, coffeeChatHandoff, type MediaRef } from '../../src/lib/postBrief';
-import { ensureTree, filingPlan, getFile, createBriefFolder, fileInto } from '../../src/lib/postBriefDrive';
+import { ensureTree, filingPlan, getFile, fileBrief } from '../../src/lib/postBriefDrive';
 
 /**
  * Receives a post brief and files its media in the shared drive.
@@ -99,17 +99,19 @@ export async function handler(event: {
   let folderUrl: string | null = null;
   try {
     if (media.length && tree) {
-      const folder = await createBriefFolder(
-        token, tree[plan.state], plan.folder, `Post brief #${id}, sent by ${sender}.`
-      );
-      folderUrl = folder.webViewLink;
-      for (const f of plan.files) {
-        await fileInto(token, f.ref.id, tree.incoming, folder.id, f.name,
-          `Post brief #${id} · original name: ${f.ref.name || 'unknown'} · sent by ${sender}`);
-      }
+      // The same routine the queue's "Try filing again" runs, so a retry
+      // finishes exactly what this started.
+      const filed = await fileBrief(token, tree, plan, id, sender);
+      folderUrl = filed.folderUrl;
+      // Record the folder before anything else can fail, so a retry finds it.
       await db.execute({
-        sql: `UPDATE post_briefs SET state = ?, folder_id = ?, folder_url = ?, updated_at = unixepoch() WHERE id = ?`,
-        args: [plan.state, folder.id, folderUrl, id],
+        sql: `UPDATE post_briefs SET folder_id = ?, folder_url = ? WHERE id = ?`,
+        args: [filed.folderId, folderUrl, id],
+      });
+      if (filed.missing.length) throw new Error(`Not found in Incoming: ${filed.missing.join(', ')}`);
+      await db.execute({
+        sql: `UPDATE post_briefs SET state = ?, updated_at = unixepoch() WHERE id = ?`,
+        args: [plan.state, id],
       });
     } else {
       await db.execute({

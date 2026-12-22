@@ -35,6 +35,7 @@ import {
   HeartHandshake,
   Hash,
   Camera,
+  Images,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 
@@ -105,6 +106,8 @@ const ALL_NAV: NavItem[] = [
   { to: '/blog', label: 'Blog', icon: PenLine, capability: 'content' },
   // Directly under Blog: same capability, and it is the reference you open
   // while writing rather than a place that publishes anything.
+  // Where the briefs from "Send a story" wait to be built into posts.
+  { to: '/story/queue', label: 'Story queue', icon: Images, capability: 'content' },
   { to: '/social', label: 'Social cheat sheet', icon: Hash, capability: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter' },
   // Next to Submissions in purpose but placed here with the other outbound

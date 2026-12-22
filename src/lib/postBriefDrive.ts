@@ -13,6 +13,7 @@
  *         2026-12-19 Day Shelter Dee 01.jpg
  *     On hold — check first/
  *     Posted/
+ *     Not used/                ← set aside on purpose, with a reason
  *     Incoming uploads/        ← files land here until the brief is sent
  *
  * Brief folders start with the event date in year-month-day order, so they
@@ -44,10 +45,14 @@ export const FOLDERS = {
   ready: 'Ready to post',
   hold: 'On hold — check first',
   posted: 'Posted',
+  unused: 'Not used',
   incoming: 'Incoming uploads',
 } as const;
 
-export type BriefState = 'ready' | 'hold' | 'posted';
+export type BriefState = 'ready' | 'hold' | 'posted' | 'unused';
+
+/** A Drive folder's link, from its id. */
+export const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${id}`;
 
 /** Which folder a freshly sent brief belongs in. Anything short of clear waits. */
 export function stateFor(status: PostStatus): Exclude<BriefState, 'posted'> {
@@ -205,7 +210,7 @@ const quoted = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}
  * there. If two requests race and both create it, the older one wins every
  * later lookup, so files still all end up in one place.
  */
-export async function ensureFolder(token: string, parent: string, name: string): Promise<string> {
+export async function ensureFolder(token: string, parent: string, name: string, description?: string): Promise<string> {
   const q = encodeURIComponent(
     `name = ${quoted(name)} and ${quoted(parent)} in parents and mimeType = '${FOLDER_MIME}' and trashed = false`
   );
@@ -218,25 +223,26 @@ export async function ensureFolder(token: string, parent: string, name: string):
   if (found.files[0]) return found.files[0].id;
   await call(token, `${API}?${IN_DRIVE}&fields=id`, {
     method: 'POST',
-    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent] }),
+    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent], ...(description ? { description } : {}) }),
   });
   const again = await find();
   if (!again.files[0]) throw new DriveError(`Created "${name}" but cannot find it`, 500);
   return again.files[0].id;
 }
 
-export interface Tree { root: string; ready: string; hold: string; posted: string; incoming: string }
+export interface Tree { root: string; ready: string; hold: string; posted: string; unused: string; incoming: string }
 
 /** The whole folder tree, created on first use. */
 export async function ensureTree(token: string): Promise<Tree> {
   const root = await ensureFolder(token, SHARED_DRIVE_ID, FOLDERS.root);
-  const [ready, hold, posted, incoming] = await Promise.all([
+  const [ready, hold, posted, unused, incoming] = await Promise.all([
     ensureFolder(token, root, FOLDERS.ready),
     ensureFolder(token, root, FOLDERS.hold),
     ensureFolder(token, root, FOLDERS.posted),
+    ensureFolder(token, root, FOLDERS.unused),
     ensureFolder(token, root, FOLDERS.incoming),
   ]);
-  return { root, ready, hold, posted, incoming };
+  return { root, ready, hold, posted, unused, incoming };
 }
 
 /**
@@ -285,18 +291,78 @@ export function getFile(token: string, id: string): Promise<UploadedFile> {
   return call<UploadedFile>(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&fields=id,parents,mimeType,size,appProperties`);
 }
 
-/** Creates a brief's folder in its status folder and returns its id and link. */
-export async function createBriefFolder(token: string, parent: string, name: string, description: string) {
-  return call<{ id: string; webViewLink: string }>(token, `${API}?${IN_DRIVE}&fields=id,webViewLink`, {
-    method: 'POST',
-    body: JSON.stringify({ name, mimeType: FOLDER_MIME, parents: [parent], description }),
-  });
-}
-
 /** Moves a file out of Incoming into its brief's folder, renamed. */
 export function fileInto(token: string, id: string, from: string, to: string, name: string, description: string) {
   return call(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&addParents=${to}&removeParents=${from}&fields=id`, {
     method: 'PATCH',
     body: JSON.stringify({ name, description }),
   });
+}
+
+/** Moves a file or folder from one parent to another, keeping its name. */
+export function moveInto(token: string, id: string, from: string, to: string) {
+  return call(token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&addParents=${to}&removeParents=${from}&fields=id`, {
+    method: 'PATCH',
+    body: '{}',
+  });
+}
+
+/** Where a folder is, or null if this app cannot see it at all. */
+export async function locate(token: string, id: string): Promise<{ parents: string[]; trashed: boolean } | null> {
+  try {
+    const f = await call<{ parents?: string[]; trashed?: boolean }>(
+      token, `${API}/${encodeURIComponent(id)}?${IN_DRIVE}&fields=parents,trashed`
+    );
+    return { parents: f.parents ?? [], trashed: Boolean(f.trashed) };
+  } catch (err) {
+    if (err instanceof DriveError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+/** The ids of the (untrashed) folders directly inside `parent`. */
+export async function childFolders(token: string, parent: string): Promise<string[]> {
+  const ids: string[] = [];
+  let page = '';
+  do {
+    const q = encodeURIComponent(`${quoted(parent)} in parents and mimeType = '${FOLDER_MIME}' and trashed = false`);
+    const r = await call<{ files: { id: string }[]; nextPageToken?: string }>(
+      token,
+      `${API}?q=${q}&corpora=drive&driveId=${SHARED_DRIVE_ID}&includeItemsFromAllDrives=true&${IN_DRIVE}` +
+        `&pageSize=1000&fields=nextPageToken,files(id)${page ? `&pageToken=${encodeURIComponent(page)}` : ''}`
+    );
+    ids.push(...r.files.map((f) => f.id));
+    page = r.nextPageToken ?? '';
+  } while (page);
+  return ids;
+}
+
+/**
+ * Files a brief's media: its folder in the status folder, and every file
+ * moved in from Incoming and renamed.
+ *
+ * Safe to run again on a brief that half-filed: the folder is found by name
+ * rather than created twice, files already in it are left alone, and a file
+ * that is in neither place is reported rather than failing the rest.
+ */
+export async function fileBrief(
+  token: string,
+  tree: Tree,
+  plan: ReturnType<typeof filingPlan>,
+  id: number,
+  sender: string,
+): Promise<{ folderId: string; folderUrl: string; missing: string[] }> {
+  const folderId = await ensureFolder(token, tree[plan.state], plan.folder, `Post brief #${id}, sent by ${sender}.`);
+  const missing: string[] = [];
+  for (const f of plan.files) {
+    const where = await locate(token, f.ref.id);
+    if (where && !where.trashed && where.parents.includes(folderId)) continue;
+    if (!where || where.trashed || !where.parents.includes(tree.incoming)) {
+      missing.push(f.ref.name || f.name);
+      continue;
+    }
+    await fileInto(token, f.ref.id, tree.incoming, folderId, f.name,
+      `Post brief #${id} · original name: ${f.ref.name || 'unknown'} · sent by ${sender}`);
+  }
+  return { folderId, folderUrl: folderUrl(folderId), missing };
 }

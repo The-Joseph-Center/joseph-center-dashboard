@@ -74,7 +74,7 @@ test('the filing plan follows consent', () => {
 });
 
 test('status folders have the names people will see', () => {
-  assert.deepEqual(Object.values(FOLDERS), ['Post briefs', 'Ready to post', 'On hold — check first', 'Posted', 'Incoming uploads']);
+  assert.deepEqual(Object.values(FOLDERS), ['Post briefs', 'Ready to post', 'On hold — check first', 'Posted', 'Not used', 'Incoming uploads']);
 });
 
 // ─── Checking a submission ────────────────────────────────────────────────
