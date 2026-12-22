@@ -299,6 +299,9 @@ export const QUESTIONS: Question[] = [
     id: 'consent',
     section: 'media',
     prompt: 'Did everyone who can be recognized agree to be posted?',
+    help:
+      'Every guest signs a media release when they first come in, so for guests this is ' +
+      'usually the first answer. Visitors, volunteers and partners may not have signed one.',
     kind: 'choice',
     required: true,
     showIf: [[{ question: 'recognizable', in: MAYBE_RECOGNIZABLE }]],
@@ -479,7 +482,8 @@ export function postability(raw: Answers): Postability {
       care.push(`Crop or blur before posting: ${typeof a.consentNote === 'string' && a.consentNote.trim() ? a.consentNote.trim() : '(no description given)'}`);
     }
     if (a.consent === 'verbal' && typeof a.subject === 'string' && PEOPLE_WITH_STORIES.includes(a.subject)) {
-      care.push('A guest gave permission out loud. Check a signed media release is on file before posting.');
+      // Every guest signs a release at intake, so this is a quick check, not a hunt.
+      care.push('A guest gave permission out loud. Guests sign a media release at intake — worth a quick check theirs is on file.');
     }
   }
   if (a.children === 'yes' && a.childConsent !== 'yes') {
