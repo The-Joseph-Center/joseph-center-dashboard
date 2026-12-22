@@ -55,7 +55,7 @@ export type BriefState = 'ready' | 'hold' | 'posted' | 'unused';
 export const folderUrl = (id: string) => `https://drive.google.com/drive/folders/${id}`;
 
 /** Which folder a freshly sent brief belongs in. Anything short of clear waits. */
-export function stateFor(status: PostStatus): Exclude<BriefState, 'posted'> {
+export function stateFor(status: PostStatus): 'ready' | 'hold' {
   return status === 'clear' ? 'ready' : 'hold';
 }
 

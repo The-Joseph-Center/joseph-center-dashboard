@@ -3,7 +3,10 @@ import { JSON_HEADERS } from './_lib/http';
 import { turso } from './_lib/staff-directory';
 import { driveAccessToken, driveConfigured } from './_lib/google-drive';
 import { checkAnswers, coffeeChatHandoff, type MediaRef } from '../../src/lib/postBrief';
-import { ensureTree, filingPlan, getFile, fileBrief } from '../../src/lib/postBriefDrive';
+import { ensureTree, filingPlan, getFile, fileBrief, folderLabel } from '../../src/lib/postBriefDrive';
+import { answerLines } from '../../src/lib/postBriefQueue';
+import { Resend } from 'resend';
+import { newBriefEmail } from './_lib/post-brief-email';
 
 /**
  * Receives a post brief and files its media in the shared drive.
@@ -20,7 +23,51 @@ import { ensureTree, filingPlan, getFile, fileBrief } from '../../src/lib/postBr
  *
  * If step 4 fails, the brief is kept and marked failed rather than lost, and
  * the files are still safe in Incoming with their sender recorded on them.
+ *
+ *   5. The content team is emailed — success or failure — so a story never
+ *      waits in the queue unnoticed. The email is sent last and its failure
+ *      is only logged: the brief is already saved, and telling the sender it
+ *      failed would make them send it twice.
  */
+
+const QUEUE_URL = 'https://dashboard.josephcentergj.com/story/queue';
+
+/**
+ * Who hears about new briefs: POST_BRIEF_NOTIFY_TO, a comma-separated list,
+ * or else the person who builds the posts — at the org address, never a
+ * personal one.
+ */
+function recipients(): string[] {
+  const list = (process.env.POST_BRIEF_NOTIFY_TO ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return list.length ? list : ['ephifer@josephcentergj.com'];
+}
+
+async function notify(o: {
+  id: number; state: 'ready' | 'hold' | 'failed'; answers: Parameters<typeof answerLines>[0]; sender: string;
+  postability: ReturnType<typeof filingPlan>['postability']; folderUrl: string | null;
+  coffeeChat: ReturnType<typeof coffeeChatHandoff>; mediaCount: number;
+}) {
+  if (!process.env.RESEND_API_KEY) { console.error('post-briefs: email not configured; no notification sent'); return; }
+  try {
+    const mail = newBriefEmail({
+      id: o.id, state: o.state, title: folderLabel(o.answers, o.id), sender: o.sender,
+      postability: o.postability, lines: answerLines(o.answers), mediaCount: o.mediaCount,
+      coffeeChat: o.coffeeChat, folderUrl: o.folderUrl, queueUrl: QUEUE_URL,
+    });
+    const from = process.env.QUOTE_REVIEW_FROM_EMAIL || 'no-reply@josephcentergj.com';
+    const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+      from: `The Joseph Center Dashboard <${from}>`,
+      to: recipients(),
+      replyTo: o.sender,
+      subject: mail.subject,
+      html: mail.html,
+      text: mail.text,
+    });
+    if (error) console.error(`post-briefs: notifying about #${o.id}:`, error);
+  } catch (err) {
+    console.error(`post-briefs: notifying about #${o.id}:`, err);
+  }
+}
 
 function reply(statusCode: number, body: unknown) {
   return { statusCode, headers: JSON_HEADERS, body: JSON.stringify(body) };
@@ -125,11 +172,15 @@ export async function handler(event: {
       sql: `UPDATE post_briefs SET state = 'failed', note = ?, updated_at = unixepoch() WHERE id = ?`,
       args: [String((err as Error)?.message ?? err).slice(0, 500), id],
     }).catch(() => {});
+    await notify({ id, state: 'failed', answers, sender, postability: plan.postability, folderUrl,
+      coffeeChat: handoff, mediaCount: media.length });
     return reply(502, {
       id,
       error: `Your brief is saved as #${id}, but its photos could not be put in their folder. They are safe in the shared drive and will be filed by hand.`,
     });
   }
 
+  await notify({ id, state: plan.state, answers, sender, postability: plan.postability, folderUrl,
+    coffeeChat: handoff, mediaCount: media.length });
   return reply(200, { id, state: plan.state, folderUrl, postability: plan.postability, coffeeChat: handoff });
 }
