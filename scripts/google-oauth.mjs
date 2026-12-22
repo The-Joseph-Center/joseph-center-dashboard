@@ -26,10 +26,29 @@ import { readFileSync } from 'node:fs';
 // more. Re-running this after adding a scope REPLACES the stored refresh
 // token, so the new one has to go into the local environment file and Netlify
 // together, or sheet lookups keep working here while failing in production.
-const SCOPE = [
-  'https://www.googleapis.com/auth/spreadsheets.readonly',
-  'https://www.googleapis.com/auth/calendar.freebusy',
-].join(' ');
+//
+// Drive is a separate grant with its own variable, on purpose. It is the only
+// write scope here, so it should not ride on the token every Sheets and
+// calendar lookup uses — and granting it separately cannot disturb that token.
+//
+//   node scripts/google-oauth.mjs              Sheets + calendar (as before)
+//   node scripts/google-oauth.mjs --drive      Drive, narrowest: drive.file
+//   node scripts/google-oauth.mjs --drive-full Drive, whole drive
+//
+// drive.file only reaches files this app created. Try it first: if the post
+// brief uploads can live in a folder the app makes for itself, that is all
+// the access they need. scripts/drive-upload-spike.ts reports which one works.
+const MODE = process.argv.includes('--drive-full') ? 'drive-full'
+  : process.argv.includes('--drive') ? 'drive' : 'default';
+const SCOPE = {
+  default: [
+    'https://www.googleapis.com/auth/spreadsheets.readonly',
+    'https://www.googleapis.com/auth/calendar.freebusy',
+  ],
+  drive: ['https://www.googleapis.com/auth/drive.file'],
+  'drive-full': ['https://www.googleapis.com/auth/drive'],
+}[MODE].join(' ');
+const TOKEN_VAR = MODE === 'default' ? 'GOOGLE_OAUTH_REFRESH_TOKEN' : 'GOOGLE_DRIVE_REFRESH_TOKEN';
 const PORT = 8910;
 const REDIRECT = `http://localhost:${PORT}`;
 
@@ -61,7 +80,9 @@ url.searchParams.set('prompt', 'consent');       // force a refresh token every 
 url.searchParams.set('code_challenge', challenge);
 url.searchParams.set('code_challenge_method', 'S256');
 
-console.log('\nOpen this in the browser, signed in as the account that can see the sheet:\n');
+console.log(MODE === 'default'
+  ? '\nOpen this in the browser, signed in as the account that can see the sheet:\n'
+  : '\nOpen this in the browser, signed in as the JC account that can add files to the shared drive:\n');
 console.log(url.toString());
 console.log('\nWaiting for the redirect…\n');
 
@@ -91,8 +112,10 @@ const server = createServer(async (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/html' })
      .end('<p style="font:16px system-ui;padding:2rem">Done. Close this tab and look at the terminal.</p>');
 
-  await saveSecret('GOOGLE_OAUTH_REFRESH_TOKEN', data.refresh_token);
-  console.log('Then check it works:  npx tsx scripts/check-sheet.mjs\n');
+  await saveSecret(TOKEN_VAR, data.refresh_token);
+  console.log(MODE === 'default'
+    ? 'Then check it works:  npx tsx scripts/check-sheet.mjs\n'
+    : 'Then run the upload test:  node --env-file=.env scripts/drive-upload-spike.ts <shared drive or folder link>\n');
   server.close();
   process.exit(0);
 });

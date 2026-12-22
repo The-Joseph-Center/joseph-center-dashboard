@@ -109,8 +109,13 @@ export interface Question {
   id: string;
   section: SectionId;
   prompt: string;
+  /** What to include — shown under the question. */
   help?: string;
+  /** An example answer, shown greyed inside an empty box. */
+  placeholder?: string;
   kind: QuestionKind;
+  /** For a choice: a dropdown instead of buttons, where the list is long. */
+  display?: 'dropdown';
   options?: Option[];
   /** Required whenever it is shown. A hidden question is never required. */
   required: boolean;
@@ -136,6 +141,7 @@ export const QUESTIONS: Question[] = [
     section: 'story',
     prompt: "What's the story?",
     kind: 'choice',
+    display: 'dropdown',
     required: true,
     options: [
       { value: 'milestone', label: 'Someone reached a milestone', hint: 'A job, a home, a graduation, a goal met' },
@@ -143,6 +149,7 @@ export const QUESTIONS: Question[] = [
       { value: 'partner', label: 'A partner, sponsor or donor did something', hint: 'A gift, a drive, a team that volunteered' },
       { value: 'need', label: 'We need something', hint: 'Items, volunteers, help with a drive' },
       { value: 'everyday', label: 'An everyday moment', hint: 'What a normal day here looks like' },
+      { value: 'other', label: 'Something else', hint: 'Tell us about it below' },
     ],
   },
   {
@@ -155,12 +162,26 @@ export const QUESTIONS: Question[] = [
     options: COFFEE_CHAT_PROGRAMS.map((p) => ({ value: p, label: p })),
   },
   {
+    id: 'programsOther',
+    section: 'story',
+    prompt: 'Which program?',
+    help: 'New programs are not on the list yet — name it the way you would to a guest.',
+    kind: 'text',
+    required: true,
+    showIf: [[{ question: 'programs', in: ['Other'] }]],
+  },
+  {
     id: 'whatHappened',
     section: 'story',
     prompt: 'What happened?',
     help:
-      "Tell it the way you'd tell a coworker — not the post itself. What happened, " +
-      'and why it mattered. A few sentences is plenty.',
+      'Who was involved, what happened, and what changed because of it. The details are what ' +
+      'make a post: how long it took to get here, what it took, what it meant to them, what ' +
+      'made the day different.',
+    placeholder:
+      'e.g. Dee has been coming to the day shelter since April. On Tuesday she signed a lease on ' +
+      'her own apartment — our case manager helped her with the deposit, and she came back the ' +
+      'same afternoon to tell everyone.',
     kind: 'longtext',
     required: true,
   },
@@ -169,6 +190,7 @@ export const QUESTIONS: Question[] = [
     section: 'story',
     prompt: 'Any numbers worth sharing?',
     help: 'How many people, meals, dollars or hours. Give your best figure — it gets checked before it goes out.',
+    placeholder: 'e.g. 300 boxes packed, 40 volunteers, about 3 hours',
     kind: 'text',
     required: false,
   },
@@ -186,6 +208,7 @@ export const QUESTIONS: Question[] = [
     section: 'people',
     prompt: 'Who is it mainly about?',
     kind: 'choice',
+    display: 'dropdown',
     required: true,
     options: [
       ...COFFEE_CHAT_CONNECTIONS.map((c) => ({ value: c, label: c })),
@@ -193,10 +216,20 @@ export const QUESTIONS: Question[] = [
     ],
   },
   {
+    id: 'subjectOther',
+    section: 'people',
+    prompt: 'Who are they to us?',
+    placeholder: 'e.g. a city council member, a reporter, a guest speaker',
+    kind: 'text',
+    required: true,
+    showIf: [[{ question: 'subject', in: ['Other'] }]],
+  },
+  {
     id: 'subjectName',
     section: 'people',
     prompt: 'Their name',
-    help: "This is for us. Whether they're named in the post is the next question.",
+    help: "This is for us. Whether they're named in the post is the next question. For a business or group, its name.",
+    placeholder: 'e.g. Dee Martinez',
     kind: 'text',
     required: true,
     showIf: [[{ question: 'subject', in: SOMEONE }]],
@@ -204,14 +237,15 @@ export const QUESTIONS: Question[] = [
   {
     id: 'nameDisplay',
     section: 'people',
-    prompt: 'How should they be named in the post?',
-    help: "If you haven't asked them, choose the last one.",
+    prompt: 'Can we use their first name in the post?',
+    help:
+      "We only ever use first names for people. If you haven't asked them, choose the second " +
+      'one. A business or group is named in full and does not need this.',
     kind: 'choice',
     required: true,
     showIf: [[{ question: 'subject', in: SOMEONE }]],
     options: [
-      { value: 'Full name', label: "Full name — they're happy to be named" },
-      { value: 'First name only', label: 'First name only' },
+      { value: 'First name only', label: 'Yes, by first name' },
       { value: 'none', label: "Don't name them, or I haven't asked" },
     ],
   },
@@ -222,6 +256,7 @@ export const QUESTIONS: Question[] = [
     help:
       'Their exact words, as close as you can remember. A real quote does more for a post ' +
       'than anything we can write.',
+    placeholder: '"I haven\'t had my own key in six years."',
     kind: 'longtext',
     required: false,
   },
@@ -229,6 +264,7 @@ export const QUESTIONS: Question[] = [
     id: 'quoteBy',
     section: 'people',
     prompt: 'Who said it?',
+    placeholder: 'e.g. Dee, the guest · Mona · a volunteer from Grace Church',
     kind: 'text',
     required: true,
     showIf: [[{ question: 'quote', answered: true }]],
@@ -240,8 +276,8 @@ export const QUESTIONS: Question[] = [
     section: 'media',
     prompt: 'Photos or video',
     help:
-      'The originals, straight from your phone — full size, and video is fine. ' +
-      'No photos is fine too.',
+      'Photos and video are what make a post. Send everything you have — the originals, straight ' +
+      'from your phone at full size. Short clips are great; so is a wide shot of the room.',
     kind: 'media',
     required: false,
   },
@@ -277,7 +313,8 @@ export const QUESTIONS: Question[] = [
     id: 'consentNote',
     section: 'media',
     prompt: "Who shouldn't be shown?",
-    help: "Describe them so they can be cropped or blurred — 'man in the red hat', 'second photo, on the left'.",
+    help: 'Describe them so they can be cropped or blurred.',
+    placeholder: 'e.g. man in the red hat · second photo, on the left',
     kind: 'text',
     required: true,
     showIf: [[{ question: 'consent', in: ['some-not'] }]],
@@ -346,7 +383,8 @@ export const QUESTIONS: Question[] = [
     id: 'avoid',
     section: 'else',
     prompt: 'Anything we must not say or show?',
-    help: "e.g. don't name her employer · he doesn't want the shelter mentioned · not before Friday.",
+    help: 'Anything that would hurt someone, break a confidence, or come too early.',
+    placeholder: "e.g. don't name her employer · he doesn't want the shelter mentioned · not before Friday",
     kind: 'longtext',
     required: false,
   },

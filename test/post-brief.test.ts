@@ -112,6 +112,29 @@ test('an empty brief is missing exactly the always-required questions', () => {
   assert.deepEqual(missingAnswers({}), ['kind', 'programs', 'whatHappened', 'eventDate', 'subject']);
 });
 
+test('the long choices are dropdowns, and each "Other" asks what it is', () => {
+  assert.equal(question('kind').display, 'dropdown');
+  assert.equal(question('subject').display, 'dropdown');
+  const shown = (a: Answers, id: string) => visibleQuestions(a).some((q) => q.id === id);
+  assert.equal(shown({ ...event, programs: ['Other'] }, 'programsOther'), true);
+  assert.equal(shown(event, 'programsOther'), false);
+  assert.equal(shown({ ...event, subject: 'Other' }, 'subjectOther'), true);
+  assert.equal(shown(event, 'subjectOther'), false);
+  // Unticking "Other" drops what was typed for it.
+  assert.equal(pruneHidden({ ...event, programsOther: 'Winter coats' }).programsOther, undefined);
+});
+
+test('people are only ever named by first name', () => {
+  const values = question('nameDisplay').options!.map((o) => o.value);
+  assert.deepEqual(values, ['First name only', 'none']);
+});
+
+test('every free-text question shows an example or guidance', () => {
+  for (const q of QUESTIONS.filter((x) => x.kind === 'text' || x.kind === 'longtext')) {
+    assert.ok(q.placeholder || q.help, `${q.id} gives no guidance`);
+  }
+});
+
 // ─── Consent ──────────────────────────────────────────────────────────────
 
 test('consent questions are required whenever shown, and none has a "yes" pre-chosen', () => {
@@ -240,7 +263,7 @@ test('the connection and program lists match the Coffee Chat guest form word for
   assert.deepEqual([...COFFEE_CHAT_CONNECTIONS], list('connectionOptions'));
   assert.deepEqual([...COFFEE_CHAT_PROGRAMS], list('programs'));
   // The naming choices a brief can carry are the guest form's own values.
-  for (const v of ['Full name', 'First name only']) assert.ok(vue.includes(`value="${v}"`), v);
+  assert.ok(vue.includes('value="First name only"'));
 });
 
 // ─── The rhythm hint ──────────────────────────────────────────────────────
