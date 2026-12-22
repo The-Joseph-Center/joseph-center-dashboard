@@ -102,9 +102,18 @@ async function why(res: Response): Promise<string> {
 // ─── 1. Can we see the target, and make a folder in it? ──────────────────
 
 const seen = await fetch(`${DRIVE}/files/${target}?supportsAllDrives=true&fields=id,name,driveId`, { headers: auth });
-console.log(seen.ok
-  ? `Target visible: ${((await seen.json()) as { name: string }).name}`
-  : `Target not visible to this token (${await why(seen)}) — expected under drive.file; trying to create in it anyway.`);
+if (seen.ok) {
+  console.log(`Target visible: ${((await seen.json()) as { name: string }).name}`);
+} else {
+  const reason = await why(seen);
+  // A disabled API fails every call the same way; say so once, not as a scope problem.
+  if (/accessNotConfigured|has not been used|is disabled/i.test(reason)) {
+    console.error(`\nThe Drive API is not enabled for this Google Cloud project:\n  ${reason}`);
+    console.error('\nEnable it at the page named above, wait a minute or two, and run this again.');
+    process.exit(1);
+  }
+  console.log(`Target not visible to this token (${reason}) — expected under drive.file; trying to create in it anyway.`);
+}
 
 const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
 const made = await fetch(`${DRIVE}/files?supportsAllDrives=true&fields=id,name,webViewLink`, {
