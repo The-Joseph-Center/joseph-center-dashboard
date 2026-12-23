@@ -1,7 +1,7 @@
 /**
  * JC social media standards, as data.
  *
- * Source: docs/social-media-standards-handoff.md (Dec 2026).
+ * Source: docs/brand-and-social/social-media-standards-handoff.md (Dec 2026).
  *
  * ─── Why this is a module and not three PDFs ─────────────────────────────
  * The handoff document exists because brand guide v1.0 (Jan 2026) drifted:
@@ -514,7 +514,7 @@ export const FACTS: Fact[] = [
     id: 'counties',
     claim: 'Serving 16 counties of the Western Slope',
     confidence: 'verified',
-    source: 'docs/jc-brand-reference.md',
+    source: 'docs/brand-and-social/jc-brand-reference.md',
     verifiedOn: '2026-12-15',
     note: 'Always pair "Western Slope" with "16 counties" when being specific.',
   },
@@ -522,7 +522,7 @@ export const FACTS: Fact[] = [
     id: 'guests-annually',
     claim: 'About 5,600 guests annually (2025 figures)',
     confidence: 'unverified',
-    source: 'docs/social-media-standards-handoff.md',
+    source: 'docs/brand-and-social/social-media-standards-handoff.md',
     verifiedOn: '2026-12-15',
     note:
       'No primary source located — our own documents repeat it. Needs a named ' +
@@ -532,7 +532,7 @@ export const FACTS: Fact[] = [
     id: 'golden-girls-beds',
     claim: 'Golden Girls: 15 beds, 30% savings requirement, women 50+',
     confidence: 'unverified',
-    source: 'docs/social-media-standards-handoff.md',
+    source: 'docs/brand-and-social/social-media-standards-handoff.md',
     verifiedOn: '2026-12-15',
     scope: 'Golden Girls',
   },

@@ -266,4 +266,4 @@ the subject line again.
 
 - **Sent newsletters.** They live in the dashboard's database, which is not readable from here. Copy one out of the Newsletter tool and paste it in if you want a tone and length baseline.
 - **Tests.** `npm test` in `dashboard/` runs the review, the renderer and the prompts against two fixtures: October as it went out, and October corrected. Every fault found in the September → October comparison has a test.
-- **The full brand reference.** `docs/jc-brand-reference.md` (342 lines) is the source of truth for terminology, dignity-first framing and positioning. The tool embeds it verbatim in its prompts. Attach that file rather than working from a summary of it.
+- **The full brand reference.** `docs/brand-and-social/jc-brand-reference.md` (342 lines) is the source of truth for terminology, dignity-first framing and positioning. The tool embeds it verbatim in its prompts. Attach that file rather than working from a summary of it.

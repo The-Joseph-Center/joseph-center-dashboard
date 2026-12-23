@@ -52,7 +52,7 @@ const RIGHT = M + COL_W + 30;
 const BOTTOM = 792 - M;
 
 const doc = new PDFDocument({ size: 'LETTER', margin: M, bufferPages: true });
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'jc-social-one-pager.pdf');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'brand-and-social', 'jc-social-one-pager.pdf');
 doc.pipe(createWriteStream(OUT));
 
 /** Text, measured before it is drawn so the caller always knows where it ended. */

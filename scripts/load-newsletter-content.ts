@@ -3,7 +3,7 @@
  *
  * The bodies could not come from AWeber — its API returns a message's subject
  * and its stats but never its content — so each month was transcribed from
- * screenshots into `docs/newsletter-backfill/<month>/content.md`. That file is
+ * screenshots into `docs/newsletter/newsletter-backfill/<month>/content.md`. That file is
  * the editable record: correct it there and run this again.
  *
  * Only the sections are written. The tag, the send date and the AWeber figures
@@ -27,7 +27,7 @@ const MONTHS: Record<string, string> = {
   '2026-05': 'may', '2026-06': 'june', '2026-07': 'july', '2026-08': 'august',
 };
 
-const DOCS = path.resolve('..', 'docs', 'newsletter-backfill');
+const DOCS = path.resolve('..', 'docs', 'newsletter', 'newsletter-backfill');
 
 interface Parsed {
   guest: string; program: string; previewText: string;

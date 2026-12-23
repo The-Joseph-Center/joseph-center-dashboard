@@ -5,7 +5,7 @@
  * Both are reconstructions, not the stored rows. The drafts live in Turso and
  * this machine cannot read it (the credentials are deliberately out of reach),
  * so these were rebuilt from the faults as reported and from the shape of the
- * approved months in docs/newsletter-backfill. The names are invented for the
+ * approved months in docs/newsletter/newsletter-backfill. The names are invented for the
  * same reason: a fixture should not put fabricated quotes in a real guest's
  * mouth. What matters is that each fault is present in the form it took.
  */

@@ -34,7 +34,7 @@ const RIGHT = M + COL_W + 30;
 const BOTTOM = 792 - M - 14; // room for the footer
 
 const doc = new PDFDocument({ size: 'LETTER', margin: M, bufferPages: true });
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'jc-photo-shot-list.pdf');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'brand-and-social', 'jc-photo-shot-list.pdf');
 doc.pipe(createWriteStream(OUT));
 
 function text(
