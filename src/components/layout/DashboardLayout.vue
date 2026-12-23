@@ -6,6 +6,7 @@
 import { ref } from 'vue';
 import DashboardSidebar from './DashboardSidebar.vue';
 import DashboardTopbar from './DashboardTopbar.vue';
+import ViewAsBanner from './ViewAsBanner.vue';
 
 defineProps<{ pageTitle: string }>();
 
@@ -27,6 +28,7 @@ const mobileOpen = ref(false);
     />
 
     <div class="dashboard__main">
+      <ViewAsBanner />
       <DashboardTopbar
         :page-title="pageTitle"
         @toggle-mobile="mobileOpen = !mobileOpen"

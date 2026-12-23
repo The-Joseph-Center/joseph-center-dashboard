@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose';
 // The same table the SPA renders its nav from, so the menu and the API cannot
 // disagree about who may do what.
 import { hasCapability, isAdmin as groupsAreAdmin, type Capability } from '../../../src/lib/capabilities';
+import { effectiveGroups, VIEW_AS_HEADER } from '../../../src/lib/viewAs';
 
 /**
  * Verifies the Okta token presented by the dashboard.
@@ -36,9 +37,12 @@ export interface AuthResult {
   status: number;
   error?: string;
   claims?: JWTPayload;
+  /** The groups every check acts on — a View as role's, when one applies. */
   groups: string[];
   isAdmin: boolean;
   email?: string;
+  /** Set when the Web Developer is viewing as another role. */
+  viewingAs?: string;
 }
 
 const DENY = (status: number, error: string): AuthResult => ({
@@ -73,7 +77,14 @@ export async function verifyRequest(
     });
 
     const raw = (payload as Record<string, unknown>).groups;
-    const groups = Array.isArray(raw) ? raw.filter((g): g is string => typeof g === 'string') : [];
+    const real = Array.isArray(raw) ? raw.filter((g): g is string => typeof g === 'string') : [];
+
+    // View as (src/lib/viewAs.ts). Applied here, before any Function looks at
+    // groups, so every check in every Function answers as the role would. The
+    // header names a role, never groups, and is ignored unless the real groups
+    // allow that role — so it can narrow access and never widen it.
+    const asked = headers[VIEW_AS_HEADER] || headers['X-View-As'];
+    const { groups, viewingAs } = effectiveGroups(real, asked);
 
     return {
       ok: true,
@@ -82,6 +93,7 @@ export async function verifyRequest(
       groups,
       isAdmin: groupsAreAdmin(groups),
       email: typeof payload.email === 'string' ? payload.email : undefined,
+      ...(viewingAs ? { viewingAs: viewingAs.id } : {}),
     };
   } catch (err) {
     // Covers a bad signature, wrong issuer or audience, and expiry alike —

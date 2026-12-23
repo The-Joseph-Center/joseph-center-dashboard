@@ -1,4 +1,5 @@
 import { oktaAuth } from '@/lib/okta';
+import { viewAsHeaders } from '@/lib/viewAsSession';
 
 /**
  * fetch() for our own Netlify Functions, with the Okta token attached.
@@ -12,6 +13,8 @@ export async function apiFetch(input: string, init: RequestInit = {}): Promise<R
   const token = oktaAuth.getIdToken();
   const headers = new Headers(init.headers ?? {});
   if (token) headers.set('Authorization', `Bearer ${token}`);
+  // View as: the server answers as the chosen role (src/lib/viewAs.ts).
+  for (const [k, v] of Object.entries(viewAsHeaders())) headers.set(k, v);
 
   const res = await fetch(input, { ...init, headers });
 

@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { LoginCallback } from '@okta/okta-vue';
 import { oktaAuth, groupsFromClaims } from '@/lib/okta';
 import { hasCapability, type Capability } from '@/lib/capabilities';
+import { effectiveGroups } from '@/lib/viewAs';
+import { storedViewAs } from '@/lib/viewAsSession';
 
 const DashboardHome = () => import('@/pages/DashboardHome.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
@@ -107,7 +109,12 @@ router.beforeEach(async (to) => {
   const needed = to.meta.capability as Capability | undefined;
   if (needed) {
     const claims = await oktaAuth.getUser().catch(() => undefined);
-    const groups = groupsFromClaims(claims as Record<string, unknown> | undefined);
+    // Through View as, so a page the role cannot open is refused as it would
+    // be for them rather than shown because the presenter can open it.
+    const { groups } = effectiveGroups(
+      groupsFromClaims(claims as Record<string, unknown> | undefined),
+      storedViewAs()
+    );
     if (!hasCapability(groups, needed)) return { path: '/forbidden' };
   }
 
