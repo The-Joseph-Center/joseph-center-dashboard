@@ -313,6 +313,10 @@ async function exportCsv(scope: 'all' | 'threshold') {
 .chart__col { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; min-width: 0; }
 .chart__bar { width: 100%; max-width: 2.5rem; background: var(--color-primary-strong); border-radius: 4px 4px 0 0; min-height: 2px; }
 .chart__value { font-size: .6rem; color: var(--color-text-secondary); margin-bottom: .2rem; white-space: nowrap; }
+/* Twelve columns on a phone leave about 20px each, too narrow for even a
+   short figure; the bars still show the shape and the table view below has
+   the numbers. */
+@media (max-width: 900px) { .chart__value { display: none; } }
 .chart__month { font-size: .65rem; color: var(--color-text-secondary); margin-top: .3rem; }
 .table-view { font-size: .75rem; color: var(--color-text-secondary); }
 .table-view summary { cursor: pointer; }

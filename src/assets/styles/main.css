@@ -55,3 +55,50 @@ a {
 .dashboard__content > * {
   max-width: 1400px;
 }
+
+/* ── Narrow screens ─────────────────────────────────────────────────────────
+   Long unbroken values (emails, Drive links, file names) wrap rather than
+   push their card wider than the phone. `anywhere` rather than `break-word`
+   because only `anywhere` lets a flex or grid item shrink below the length of
+   its longest word; with `break-word` the item grows to fit the email first
+   and the row runs off the card. It breaks only when a word would otherwise
+   overflow, so ordinary text is untouched.
+
+   Controls are exempt: a button label should never split mid-word, and a row
+   of buttons has to wrap as whole buttons instead. */
+.dashboard__content {
+  overflow-wrap: anywhere;
+}
+
+.dashboard__content :is(button, select, input, label, .btn) {
+  overflow-wrap: normal;
+}
+
+/* Tables keep whole words: breaking anywhere let the browser squeeze every
+   column to a sliver. A wide table scrolls sideways inside its wrapper
+   (.table-scroll, or a page's own .tablewrap) instead. */
+.dashboard__content table {
+  overflow-wrap: break-word;
+}
+
+.dashboard__content img,
+.dashboard__content video {
+  max-width: 100%;
+}
+
+/* Wrap a table in this so a wide one scrolls inside its card instead of
+   making the whole page scroll sideways. A wrapper rather than display:block
+   on the table itself, which would strip its table semantics for screen
+   readers. */
+/* position: relative matters as much as the overflow. The visually hidden
+   labels (.sr) in table headers are absolutely positioned, and without a
+   positioned scroller they escape it and widen the whole page; that is what
+   made Submissions scroll sideways on a phone. .tablewrap is the same wrapper
+   under the name several pages already use. */
+.table-scroll,
+.tablewrap {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}

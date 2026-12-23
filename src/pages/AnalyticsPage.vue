@@ -612,11 +612,13 @@ onMounted(fetchAnalytics);
 .ana__pages-list { display: flex; flex-direction: column; gap: 0.375rem; }
 .ana__page-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.75rem; background-color: var(--color-surface); border-radius: var(--border-radius); }
 .ana__page-row--internal { opacity: 0.4; }
-.ana__page-path { font-family: monospace; font-size: 0.8125rem; color: var(--color-text); min-width: 140px; flex-shrink: 0; }
+/* Shrinks and wraps rather than holding its width: a long path pushed the
+   count off the end of the row on a phone. */
+.ana__page-path { font-family: monospace; font-size: 0.8125rem; color: var(--color-text); min-width: 0; flex: 0 1 auto; width: 40%; }
 .ana__page-badge { font-family: var(--font-body); font-size: 0.6875rem; color: var(--color-text-secondary, var(--color-text)); margin-left: 0.25rem; }
 .ana__page-bar-track { flex: 1; height: 8px; background-color: var(--color-border); border-radius: 4px; overflow: hidden; }
 .ana__page-bar-fill { height: 100%; background-color: var(--color-primary); border-radius: 4px; transition: width 0.3s ease; }
-.ana__page-count { font-size: 0.8125rem; font-weight: 600; color: var(--color-text); min-width: 32px; text-align: right; }
+.ana__page-count { flex-shrink: 0; font-size: 0.8125rem; font-weight: 600; color: var(--color-text); min-width: 32px; text-align: right; }
 
 /* ─── Insight ─────────────────────────────────────────────────────────────── */
 .ana__insight {
@@ -663,6 +665,6 @@ onMounted(fetchAnalytics);
 @media (max-width: 640px) {
   .ana__metrics { grid-template-columns: 1fr; }
   .ana__funnel-label { min-width: 100px; font-size: 0.75rem; }
-  .ana__page-path { min-width: 100px; }
+  .ana__page-path { width: 45%; }
 }
 </style>

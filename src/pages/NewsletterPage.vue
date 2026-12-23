@@ -1586,21 +1586,23 @@ const fullVersion = (v: Version) => {
             first 80 rows. If this month is laid out differently, say so and the reader can be taught the shape.
           </p>
 
-          <table v-if="sheetMatches.length" class="sheet__tbl">
-            <thead><tr><th>Stat</th><th>Row it was taken from</th><th class="num">Value</th></tr></thead>
-            <tbody>
-              <tr v-for="m in sheetMatches" :key="m.label">
-                <td>{{ m.label }}</td>
-                <td>
-                  <select :value="m.row" @change="pickRow(m, Number(($event.target as HTMLSelectElement).value))">
-                    <option :value="-1">— not found, pick one —</option>
-                    <option v-for="r in sheetRows" :key="r.index" :value="r.index">{{ r.label }}</option>
-                  </select>
-                </td>
-                <td class="num"><strong>{{ m.value || '—' }}</strong></td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-if="sheetMatches.length" class="table-scroll">
+            <table class="sheet__tbl">
+              <thead><tr><th>Stat</th><th>Row it was taken from</th><th class="num">Value</th></tr></thead>
+              <tbody>
+                <tr v-for="m in sheetMatches" :key="m.label">
+                  <td>{{ m.label }}</td>
+                  <td>
+                    <select :value="m.row" @change="pickRow(m, Number(($event.target as HTMLSelectElement).value))">
+                      <option :value="-1">— not found, pick one —</option>
+                      <option v-for="r in sheetRows" :key="r.index" :value="r.index">{{ r.label }}</option>
+                    </select>
+                  </td>
+                  <td class="num"><strong>{{ m.value || '—' }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <div v-if="sheetMatches.length" class="actions">
             <button type="button" class="btn btn--sm" @click="applySheet">Use these numbers</button>
@@ -1609,20 +1611,22 @@ const fullVersion = (v: Version) => {
 
           <details v-if="sheetRows.length" class="sheet__all">
             <summary>Everything in this tab ({{ sheetRows.length }} rows)</summary>
-            <table class="sheet__tbl">
-              <tbody>
-                <tr v-for="r in sheetRows" :key="r.index">
-                  <td>{{ r.label }}</td>
-                  <td class="num"><strong>{{ r.value }}</strong></td>
-                  <td class="num num--add">
-                    <button type="button" class="linkish" @click="addStat(r.label, r.value, r.index)">Add as a stat</button>
-                    <span v-if="statAdded && statAdded.index === r.index" class="added">
-                      {{ statAdded.replaced ? 'Updated' : 'Added' }} “{{ statAdded.label }}” in the figures below
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <div class="table-scroll">
+              <table class="sheet__tbl">
+                <tbody>
+                  <tr v-for="r in sheetRows" :key="r.index">
+                    <td>{{ r.label }}</td>
+                    <td class="num"><strong>{{ r.value }}</strong></td>
+                    <td class="num num--add">
+                      <button type="button" class="linkish" @click="addStat(r.label, r.value, r.index)">Add as a stat</button>
+                      <span v-if="statAdded && statAdded.index === r.index" class="added">
+                        {{ statAdded.replaced ? 'Updated' : 'Added' }} “{{ statAdded.label }}” in the figures below
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </details>
         </div>
         <p class="block__hint">

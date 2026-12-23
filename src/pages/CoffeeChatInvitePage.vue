@@ -279,19 +279,21 @@ function again() {
             Nothing sent yet. Invitations you send from here will be listed, so you can see who
             has already been asked.
           </p>
-          <table v-else class="invite__table">
-            <thead>
-              <tr><th>Sent</th><th>Name used</th><th>Address</th><th>By</th></tr>
-            </thead>
-            <tbody>
-              <tr v-for="i in invites" :key="i.id">
-                <td class="invite__when">{{ fmtWhen(i.sentAt) }}</td>
-                <td>{{ i.name }}</td>
-                <td class="invite__addr">{{ i.email }}</td>
-                <td class="invite__addr">{{ i.sentBy }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table class="invite__table">
+              <thead>
+                <tr><th>Sent</th><th>Name used</th><th>Address</th><th>By</th></tr>
+              </thead>
+              <tbody>
+                <tr v-for="i in invites" :key="i.id">
+                  <td class="invite__when">{{ fmtWhen(i.sentAt) }}</td>
+                  <td>{{ i.name }}</td>
+                  <td class="invite__addr">{{ i.email }}</td>
+                  <td class="invite__addr">{{ i.sentBy }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </section>
       </template>
     </div>

@@ -205,22 +205,24 @@ const signOffText = computed(() => (rule.value.signOff ?? []).join('\n'));
         Left is ours. Right never appears in a post. Anything Mona has not settled is left off this
         list rather than printed as decided.
       </p>
-      <table class="words">
-        <thead><tr><th>Use</th><th>Never</th></tr></thead>
-        <tbody>
-          <tr v-for="t in terms" :key="t.id">
-            <td>
-              <strong>{{ t.use }}</strong>
-              <span v-if="t.scope" class="words__scope">{{ t.scope }}</span>
-              <span v-if="t.note" class="words__note">{{ t.note }}</span>
-            </td>
-            <td class="words__bad">
-              <template v-if="t.avoid.length">{{ t.avoid.join(' · ') }}</template>
-              <span v-else class="words__none">—</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="words">
+          <thead><tr><th>Use</th><th>Never</th></tr></thead>
+          <tbody>
+            <tr v-for="t in terms" :key="t.id">
+              <td>
+                <strong>{{ t.use }}</strong>
+                <span v-if="t.scope" class="words__scope">{{ t.scope }}</span>
+                <span v-if="t.note" class="words__note">{{ t.note }}</span>
+              </td>
+              <td class="words__bad">
+                <template v-if="t.avoid.length">{{ t.avoid.join(' · ') }}</template>
+                <span v-else class="words__none">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <div class="widget">

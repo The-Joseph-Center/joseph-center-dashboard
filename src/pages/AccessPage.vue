@@ -122,16 +122,18 @@ onMounted(() => { load(); loadHealth(); });
           </p>
           <p v-if="healthError" class="state state--err" role="alert">{{ healthError }}</p>
           <p v-else-if="healthLoading && !checks.length" class="state">Running checks…</p>
-          <table v-else class="tbl">
-            <tbody>
-              <tr v-for="c in checks" :key="c.name">
-                <td class="hc"><span class="dot" :class="`dot--${c.state}`" aria-hidden="true"></span></td>
-                <td><strong>{{ c.name }}</strong></td>
-                <td class="dim">{{ c.detail }}</td>
-                <td class="num dim">{{ c.ms }}ms</td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="tablewrap">
+            <table class="tbl">
+              <tbody>
+                <tr v-for="c in checks" :key="c.name">
+                  <td class="hc"><span class="dot" :class="`dot--${c.state}`" aria-hidden="true"></span></td>
+                  <td><strong>{{ c.name }}</strong></td>
+                  <td class="dim">{{ c.detail }}</td>
+                  <td class="num dim">{{ c.ms }}ms</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="widget">
@@ -143,17 +145,19 @@ onMounted(() => { load(); loadHealth(); });
           </p>
           <p v-if="calError" class="state state--err">{{ calError }}</p>
           <p v-else-if="!calList.length" class="state">No calendars configured.</p>
-          <table v-else class="tbl">
-            <tbody>
-              <tr v-for="c in calList" :key="c.id">
-                <td class="hc"><span class="dot" :class="c.readable ? 'dot--ok' : 'dot--fail'" aria-hidden="true"></span></td>
-                <td><strong>{{ c.id }}</strong></td>
-                <td class="dim">
-                  {{ c.readable ? `${c.busyNextWeek} busy block${c.busyNextWeek === 1 ? '' : 's'} in the next 7 days` : `unreadable — ${c.reason}` }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="tablewrap">
+            <table class="tbl">
+              <tbody>
+                <tr v-for="c in calList" :key="c.id">
+                  <td class="hc"><span class="dot" :class="c.readable ? 'dot--ok' : 'dot--fail'" aria-hidden="true"></span></td>
+                  <td><strong>{{ c.id }}</strong></td>
+                  <td class="dim">
+                    {{ c.readable ? `${c.busyNextWeek} busy block${c.busyNextWeek === 1 ? '' : 's'} in the next 7 days` : `unreadable — ${c.reason}` }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <div class="widget">
@@ -275,7 +279,7 @@ onMounted(() => { load(); loadHealth(); });
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1rem; }
 .tab { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--border-radius); padding: .4rem .7rem; font: inherit; font-size: .8125rem; cursor: pointer; color: var(--color-text); }
 .tab--on { border-color: var(--color-primary-strong); color: var(--color-primary-strong); font-weight: 600; }
-.stack { display: grid; gap: 1rem; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .block__title { display: flex; align-items: center; gap: .5rem; }
 .block__hint { font-size: .8125rem; color: var(--color-text-secondary); margin: .1rem 0 .6rem; }
 .count { font-size: .7rem; font-weight: 400; color: var(--color-text-secondary); background: var(--color-bg); border-radius: 999px; padding: .05rem .45rem; }

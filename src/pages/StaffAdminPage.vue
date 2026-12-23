@@ -625,7 +625,7 @@ async function removeCard(card: Card) {
 .queue { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .queue__item { padding: .6rem .75rem; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--border-radius); }
 .queue__item .queue__row { padding: 0; background: none; border: 0; border-radius: 0; }
-.queue__buttons { display: flex; gap: .5rem; flex-shrink: 0; }
+.queue__buttons { display: flex; flex-wrap: wrap; gap: .5rem; flex-shrink: 0; max-width: 100%; }
 .queue__meta { font-size: .7rem; color: var(--color-text-secondary); }
 .queue__dupe { margin: .45rem 0 0; font-size: .75rem; color: #8a5a1f; }
 .dismiss { margin-top: .65rem; padding-top: .65rem; border-top: 1px solid var(--color-border); display: grid; grid-template-columns: minmax(0, 12rem) 1fr; gap: .6rem; align-items: end; }
@@ -656,7 +656,7 @@ async function removeCard(card: Card) {
 .fold[open] .fold__summary { padding-bottom: .35rem; }
 .fold__hint { padding: 0 1.25rem; }
 .fold .queue { padding: 0 1.25rem 1.25rem; }
-.queue__row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem .75rem; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--border-radius); }
+.queue__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .6rem .75rem; background: var(--color-bg); border: 1px solid var(--color-border); border-radius: var(--border-radius); }
 .queue__who { display: flex; flex-direction: column; }
 .queue__login { font-size: .75rem; color: var(--color-text-secondary); }
 .queue__status { font-size: .7rem; color: #8a5a1f; }

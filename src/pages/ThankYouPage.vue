@@ -200,32 +200,36 @@ onMounted(load);
 
         <template v-if="data.skipped.length">
           <h3 class="sub">Not written to</h3>
-          <table class="table">
-            <thead><tr><th>Reason</th><th class="num">People</th><th class="num">Gifts</th><th class="num">Amount</th></tr></thead>
-            <tbody>
-              <tr v-for="s in data.skipped" :key="s.reason">
-                <td>{{ REASONS[s.reason] ?? s.reason }}</td>
-                <td class="num">{{ s.count || '—' }}</td>
-                <td class="num">{{ s.giftCount }}</td>
-                <td class="num">{{ money(s.totalCents) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table class="table">
+              <thead><tr><th>Reason</th><th class="num">People</th><th class="num">Gifts</th><th class="num">Amount</th></tr></thead>
+              <tbody>
+                <tr v-for="s in data.skipped" :key="s.reason">
+                  <td>{{ REASONS[s.reason] ?? s.reason }}</td>
+                  <td class="num">{{ s.count || '—' }}</td>
+                  <td class="num">{{ s.giftCount }}</td>
+                  <td class="num">{{ money(s.totalCents) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </template>
 
         <details v-if="data.preview.length" class="rows">
           <summary>First {{ data.preview.length }} recipients</summary>
-          <table class="table">
-            <thead><tr><th>Address</th><th>Opens with</th><th class="num">Gifts</th><th class="num">Given</th></tr></thead>
-            <tbody>
-              <tr v-for="r in data.preview" :key="r.email">
-                <td class="id">{{ r.email }}</td>
-                <td>{{ r.greetingName ? `Hi ${r.greetingName},` : 'Hello,' }}</td>
-                <td class="num">{{ r.giftCount }}</td>
-                <td class="num">{{ money(r.totalCents) }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="table-scroll">
+            <table class="table">
+              <thead><tr><th>Address</th><th>Opens with</th><th class="num">Gifts</th><th class="num">Given</th></tr></thead>
+              <tbody>
+                <tr v-for="r in data.preview" :key="r.email">
+                  <td class="id">{{ r.email }}</td>
+                  <td>{{ r.greetingName ? `Hi ${r.greetingName},` : 'Hello,' }}</td>
+                  <td class="num">{{ r.giftCount }}</td>
+                  <td class="num">{{ money(r.totalCents) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <p class="note">Addresses are shortened here on purpose — this is a check that the list looks right, not a donor export.</p>
         </details>
       </div>

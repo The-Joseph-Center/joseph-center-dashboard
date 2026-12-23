@@ -472,7 +472,8 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 .bar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .bar__count { font-size: .8125rem; margin: 0; color: var(--color-text-secondary); }
-.bar__filters { display: flex; flex-wrap: wrap; gap: .5rem; }
+.bar__filters { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; max-width: 100%; }
+.bar__filters select { max-width: 100%; min-width: 0; }
 .find__q, .bar__filters select { padding: .4rem .5rem; font: inherit; font-size: .8125rem; border: 1px solid var(--color-border); border-radius: var(--border-radius); background: var(--color-surface); color: var(--color-text); }
 
 .block { margin-bottom: 1rem; }
@@ -481,9 +482,11 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 .count { font-size: .7rem; font-weight: 400; color: var(--color-text-secondary); background: var(--color-bg); border-radius: 999px; padding: .05rem .45rem; }
 
 .duties { list-style: none; margin: 0; padding: 0; }
-.duty { display: grid; grid-template-columns: 1fr auto; gap: .5rem 1rem; padding: .6rem 0; border-top: 1px solid var(--color-border); align-items: start; }
+.duty { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; padding: .6rem 0; border-top: 1px solid var(--color-border); align-items: start; }
 .duty:first-child { border-top: 0; }
-.duty__task { background: none; border: 0; padding: 0; font: inherit; font-size: .875rem; text-align: left; color: var(--color-text); cursor: pointer; }
+/* A title, not a button label, so it wraps like text (main.css exempts
+   buttons from wrapping). */
+.duty__task { overflow-wrap: anywhere; background: none; border: 0; padding: 0; font: inherit; font-size: .875rem; text-align: left; color: var(--color-text); cursor: pointer; }
 .duty__task:hover { color: var(--color-primary-strong); }
 .duty__notes { font-size: .75rem; color: var(--color-text-secondary); margin: .2rem 0 0; max-width: 62ch; }
 .notice--quiet { color: var(--color-text-secondary); background: var(--color-bg); }
@@ -504,8 +507,15 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 .hands { grid-column: 1 / -1; list-style: none; margin: .4rem 0 0; padding: 0; font-size: .8125rem; display: grid; gap: .2rem; }
 .hands-summary .hands { margin-top: .5rem; }
 
-.duty__status { text-align: right; display: flex; flex-direction: column; align-items: flex-end; }
+/* Capped so a long name or email under the select cannot take the row. */
+.duty__status { text-align: right; display: flex; flex-direction: column; align-items: flex-end; max-width: 14rem; }
 .duty__status .dim { font-size: .7rem; color: var(--color-text-secondary); margin: .2rem 0 0; }
+/* On a phone the status sits under the task instead of beside it: side by
+   side, the select left the task about a third of the width. */
+@media (max-width: 640px) {
+  .duty { grid-template-columns: minmax(0, 1fr); }
+  .duty__status { text-align: left; align-items: flex-start; max-width: none; }
+}
 
 .sel { padding: .3rem .45rem; font: inherit; font-size: .75rem; border: 1px solid var(--color-border); border-radius: var(--border-radius); background: var(--color-surface); color: var(--color-text); }
 .sel--done { border-color: #1f6b3a; color: #1f6b3a; }

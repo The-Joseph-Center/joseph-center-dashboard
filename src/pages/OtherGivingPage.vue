@@ -220,31 +220,33 @@ async function clearChannelYear(src: string) {
             Nothing recorded for {{ year }} yet. Upload an export below.
           </p>
 
-          <table v-else class="table">
-            <thead>
-              <tr>
-                <th>Channel</th><th class="num">Gifts</th><th class="num">Received</th>
-                <th class="num">Net</th><th class="num">Donors</th><th>Last import</th><th></th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="c in channels" :key="c.source">
-                <td>{{ sources[c.source] ?? c.source }}</td>
-                <td class="num">{{ c.gifts.toLocaleString() }}</td>
-                <td class="num">{{ money(c.grossCents) }}</td>
-                <!-- A dash rather than a number when the export did not report
-                     fees on every row: an unreported fee is not a zero fee. -->
-                <td class="num">{{ c.netCents === null ? '—' : money(c.netCents) }}</td>
-                <td class="num">{{ c.donors.toLocaleString() }}</td>
-                <td>{{ c.lastImportedAt ? day(c.lastImportedAt) : '—' }}</td>
-                <td class="num">
-                  <button type="button" class="btn btn--ghost btn--sm" @click="clearChannelYear(c.source)">
-                    Clear {{ year }}
-                  </button>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <div v-else class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Channel</th><th class="num">Gifts</th><th class="num">Received</th>
+                  <th class="num">Net</th><th class="num">Donors</th><th>Last import</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="c in channels" :key="c.source">
+                  <td>{{ sources[c.source] ?? c.source }}</td>
+                  <td class="num">{{ c.gifts.toLocaleString() }}</td>
+                  <td class="num">{{ money(c.grossCents) }}</td>
+                  <!-- A dash rather than a number when the export did not report
+                       fees on every row: an unreported fee is not a zero fee. -->
+                  <td class="num">{{ c.netCents === null ? '—' : money(c.netCents) }}</td>
+                  <td class="num">{{ c.donors.toLocaleString() }}</td>
+                  <td>{{ c.lastImportedAt ? day(c.lastImportedAt) : '—' }}</td>
+                  <td class="num">
+                    <button type="button" class="btn btn--ghost btn--sm" @click="clearChannelYear(c.source)">
+                      Clear {{ year }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
 
           <p v-if="refundedCount" class="note">
             {{ refundedCount }} refunded gift{{ refundedCount === 1 ? '' : 's' }}
@@ -373,20 +375,22 @@ async function clearChannelYear(src: string) {
 
               <details v-if="parsed.gifts.length" class="rows">
                 <summary>First rows, as they would be stored</summary>
-                <table class="table">
-                  <thead>
-                    <tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th>Fund</th><th>ID</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="g in parsed.gifts.slice(0, 10)" :key="g.externalId">
-                      <td>{{ day(g.givenAt) }}</td>
-                      <td>{{ g.donorName || '(no name)' }}<span v-if="g.donorEmail"> · {{ g.donorEmail }}</span></td>
-                      <td class="num">{{ money(g.grossCents) }}</td>
-                      <td>{{ g.designation || '—' }}</td>
-                      <td class="id">{{ g.derivedId ? '(derived)' : g.externalId }}</td>
-                    </tr>
-                  </tbody>
-                </table>
+                <div class="table-scroll">
+                  <table class="table">
+                    <thead>
+                      <tr><th>Date</th><th>Donor</th><th class="num">Amount</th><th>Fund</th><th>ID</th></tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="g in parsed.gifts.slice(0, 10)" :key="g.externalId">
+                        <td>{{ day(g.givenAt) }}</td>
+                        <td>{{ g.donorName || '(no name)' }}<span v-if="g.donorEmail"> · {{ g.donorEmail }}</span></td>
+                        <td class="num">{{ money(g.grossCents) }}</td>
+                        <td>{{ g.designation || '—' }}</td>
+                        <td class="id">{{ g.derivedId ? '(derived)' : g.externalId }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </details>
 
               <button type="button" class="btn" :disabled="!canImport" @click="runImport">

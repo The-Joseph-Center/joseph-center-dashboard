@@ -54,9 +54,10 @@ const today = computed(() =>
   border: none;
   cursor: pointer;
   color: var(--color-text-secondary, var(--color-text));
-  padding: 0.125rem;
-  margin-left: -0.25rem;
-  margin-right: 0.25rem;
+  /* A thumb-sized target (40px) around a 20px icon; the negative margins keep
+     the icon where it was. */
+  padding: 0.625rem;
+  margin: -0.625rem 0 -0.625rem -0.75rem;
 }
 
 .topbar__hamburger:hover {
