@@ -22,3 +22,14 @@ app.use(OktaVue, {
 });
 
 app.mount('#app');
+
+// Installable app: see public/sw.js for what it caches (only hashed bundles and
+// the page shell — never API responses or tokens). Production only, so local
+// development never serves a stale build.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Not being installable is no reason to break the dashboard.
+    });
+  });
+}
