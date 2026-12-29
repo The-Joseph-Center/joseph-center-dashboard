@@ -1,0 +1,12 @@
+{
+  "template": "cta",
+  "post_date": "2027-01-16",
+  "platforms": ["fb", "ig", "li"],
+  "outputs": ["4x5", "1x1"],
+  "alt_text": "The Joseph Center graphic: \"One conversation can change what happens next. Give once or monthly.\"",
+  "data": {
+    "headline": "One conversation can change what happens next.",
+    "action_line": "Give once or monthly.",
+    "footer_url": "josephcentergj.com/donate"
+  }
+}
