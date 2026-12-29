@@ -346,3 +346,24 @@ test('the bio link is absolute and is not itself an approved link', () => {
     'the links page is listed as one of the links it lists'
   );
 });
+
+// ─── Brand ───────────────────────────────────────────────────────────────
+import { BRAND_COLORS, contrastRatio, contrastFloor } from '../src/lib/socialStandards.ts';
+
+test('brand: the card pairings measure what the handoff says', () => {
+  const on = BRAND_COLORS.deep_green;
+  assert.equal(contrastRatio(BRAND_COLORS.gold, on).toFixed(2), '3.09');
+  assert.equal(contrastRatio(BRAND_COLORS.cream, on).toFixed(2), '6.61');
+  assert.equal(contrastRatio(on, BRAND_COLORS.cream).toFixed(2), '6.61', 'order does not matter');
+});
+
+test('brand: gold on Deep Green is legal only for large text; Primary Green never', () => {
+  const on = BRAND_COLORS.deep_green;
+  assert.ok(contrastRatio(BRAND_COLORS.gold, on) >= contrastFloor(48));
+  assert.ok(contrastRatio(BRAND_COLORS.gold, on) < contrastFloor(40));
+  assert.ok(contrastRatio(BRAND_COLORS.primary_green, on) < contrastFloor(400));
+});
+
+test('brand: every colour is a #RRGGBB hex', () => {
+  for (const [name, hex] of Object.entries(BRAND_COLORS)) assert.match(hex, /^#[0-9A-F]{6}$/, name);
+});

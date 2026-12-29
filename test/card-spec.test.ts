@@ -1,0 +1,110 @@
+/**
+ * Social card validation and the verification gate
+ * (docs/social-image-system-code-handoff.md §5–6). The fixture is the real
+ * 1/6/2027 card file, so a change to it that breaks a rule fails here first.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { expandCard, mixRowsFor, type CardFile } from '../src/lib/cardSpec.ts';
+import { factById } from '../src/lib/socialStandards.ts';
+
+const CARD: CardFile = JSON.parse(readFileSync(new URL('../social-cards/2027/01-jan/2027-01-06_wed_guests-served.json', import.meta.url), 'utf8'));
+const SLUG = 'guests-served';
+const clone = (): CardFile => structuredClone(CARD);
+
+test('card: the 1/6 card expands to exactly the five files in the handoff', () => {
+  const { jobs, errors } = expandCard(CARD, SLUG);
+  assert.deepEqual(errors, []);
+  const names = jobs.map((j) => `${j.stem}${j.unverified ? ' UNVERIFIED' : ''}`).sort();
+  assert.deepEqual(names, [
+    '2027-01-06_wed_guests-served_1x1 UNVERIFIED',
+    '2027-01-06_wed_guests-served_4x5 UNVERIFIED',
+    '2027-01-06_wed_guests-served_ig_4x5_s1 UNVERIFIED',
+    '2027-01-06_wed_guests-served_ig_4x5_s2',
+    '2027-01-06_wed_guests-served_ig_4x5_s3',
+  ]);
+});
+
+test('card: the guests figure stays unverified while FACTS says so', () => {
+  assert.equal(factById('guests-annually')?.confidence, 'unverified', 'if this fails, the fact was verified: update the card and this test');
+  const c = clone();
+  c.status = 'verified';
+  c.source!.verified_by = 'Eric';
+  c.source!.verified_on = '2026-12-29';
+  const { errors } = expandCard(c, SLUG);
+  assert.ok(errors.some((e) => /guests-annually" is unverified/.test(e)), errors.join('\n'));
+});
+
+test('card: "verified" is refused without verified_by and verified_on', () => {
+  const c = clone();
+  c.source = { fact: 'counties', period: '2026', verified_by: null, verified_on: null };
+  c.status = 'verified';
+  const { errors } = expandCard(c, SLUG);
+  assert.ok(errors.some((e) => /verified_by is empty/.test(e) && /verified_on is empty/.test(e)), errors.join('\n'));
+});
+
+test('card: a verified fact with a named checker renders without _UNVERIFIED', () => {
+  const c = clone();
+  c.source = { fact: 'counties', period: '2026', verified_by: 'Eric', verified_on: '2026-12-29' };
+  c.status = 'verified';
+  const { jobs, errors } = expandCard(c, SLUG);
+  assert.deepEqual(errors, []);
+  assert.ok(jobs.filter((j) => j.slide !== 2 && j.slide !== 3).every((j) => !j.unverified));
+});
+
+test('card: an unknown or retired fact is an error, not a warning', () => {
+  const c = clone();
+  c.source!.fact = 'no-such-fact';
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /not a fact/.test(e)));
+  c.source!.fact = 'guests-1200';
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /retired/.test(e)));
+});
+
+test('card: a figure with no source block is refused', () => {
+  const c = clone();
+  delete c.carousel![1].source;
+  const { errors } = expandCard(c, SLUG);
+  assert.ok(errors.some((e) => /slide 2: states a figure/.test(e)), errors.join('\n'));
+});
+
+test('card: banned wording and retired figures are caught on the card itself', () => {
+  const c = clone();
+  c.carousel![1].data!.headline = '100% donor funded. No government grants.';
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /not language we use/.test(e)));
+  const d = clone();
+  d.data.figure = '1,200';
+  assert.ok(expandCard(d, SLUG).errors.some((e) => /retired figure/.test(e)));
+});
+
+test('card: Fridays and Sundays are refused', () => {
+  const c = clone();
+  c.post_date = '2027-01-08';
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /YouTube only/.test(e)));
+  c.post_date = '2027-01-10';
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /Sunday/.test(e)));
+});
+
+test('card: statement headlines are 14 words or fewer, and fields must belong to the template', () => {
+  const c = clone();
+  c.carousel![1].data!.headline = 'one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen';
+  c.carousel![1].source = undefined;
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /15 words/.test(e)));
+  const d = clone();
+  d.data.subtitle = 'x';
+  assert.ok(expandCard(d, SLUG).errors.some((e) => /data.subtitle is not a stat field/.test(e)));
+});
+
+test('card: carousel slides must be Instagram-only and in order', () => {
+  const c = clone();
+  c.carousel![2].platforms = ['fb'];
+  assert.ok(expandCard(c, SLUG).errors.some((e) => /Instagram-only/.test(e)));
+  const d = clone();
+  d.carousel![2].slide = 4;
+  assert.ok(expandCard(d, SLUG).errors.some((e) => /numbered 1, 2, 3/.test(e)));
+});
+
+test('card: mix rows are one per platform, IG counted as a carousel', () => {
+  const rows = mixRowsFor(CARD, SLUG);
+  assert.deepEqual(rows.map((r) => `${r.platform}:${r.content_type}:${r.people_in_frame}`), ['fb:card:no', 'ig:carousel:no', 'li:card:no']);
+});

@@ -519,6 +519,16 @@ export const FACTS: Fact[] = [
     note: 'Always pair "Western Slope" with "16 counties" when being specific.',
   },
   {
+    id: 'funding-model',
+    claim: '100% community and foundation funded, with no government grants',
+    confidence: 'verified',
+    source: 'Eric (Director of Marketing & Technology)',
+    verifiedOn: '2026-12-29',
+    note:
+      'The fact behind the funding-model wording rule. Confirmed for the ' +
+      '1/6/2027 card carousel. The website carries the first half only.',
+  },
+  {
     id: 'guests-annually',
     claim: 'About 5,600 guests annually (2025 figures)',
     confidence: 'unverified',
@@ -729,4 +739,61 @@ export function bannedPhrases(): { phrase: string; ruleId: string; use: string }
 
 export function checklistFor(check: 'machine' | 'human'): ChecklistItem[] {
   return CHECKLIST.filter((c) => c.check === check);
+}
+
+// ─── Brand: colours, fonts, contrast ─────────────────────────────────────
+//
+// For designed social cards (social-cards/, scripts/social-cards/). Kept here
+// rather than in a brand.json so the cards read the same tested module as the
+// cheat sheet and the caption linter. Colours from brand guide v1.0; Deep Green
+// and Primary Green match the dashboard theme. Fonts are the website's own
+// (frontend/src/assets/styles/main.css: --font-heading, --font-body).
+
+export const BRAND_COLORS = {
+  deep_green: '#1D5F55',
+  primary_green: '#60B567',
+  gold: '#CAA230',
+  olive: '#6B7C3A',
+  sage: '#8BA888',
+  cream: '#F5F1E8',
+  off_white: '#FAFAF7',
+  warm_gray: '#6B6B5D',
+  rust: '#C77547',
+  charcoal: '#2C3531',
+} as const;
+
+export type BrandColor = keyof typeof BRAND_COLORS;
+
+export const BRAND_FONTS = {
+  /** Figures and headlines. */
+  heading: { family: 'Montserrat', file: 'Montserrat.ttf' },
+  /** Labels, taglines, footers. */
+  body: { family: 'Open Sans', file: 'OpenSans.ttf' },
+} as const;
+
+/** WCAG relative luminance of a #RRGGBB colour. */
+export function luminance(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two #RRGGBB colours, e.g. 6.61. */
+export function contrastRatio(a: string, b: string): number {
+  const la = luminance(a), lb = luminance(b);
+  const hi = Math.max(la, lb), lo = Math.min(la, lb);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * Minimum contrast for text on a card. WCAG AA: 4.5:1 for ordinary text,
+ * 3:1 for large text. "Large" is 48 px and up here — stricter than WCAG's
+ * 24 px, because a card is read at thumbnail size on a phone, where a 1080 px
+ * card shrinks to roughly a third.
+ */
+export const LARGE_TEXT_PX = 48;
+export const MIN_TEXT_PX = 32;
+
+export function contrastFloor(fontPx: number): number {
+  return fontPx >= LARGE_TEXT_PX ? 3 : 4.5;
 }

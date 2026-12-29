@@ -12,7 +12,9 @@
     "check:paths": "node scripts/check-no-local-paths.mjs",
     "test": "node --test test/*.test.ts",
     "one-pager": "node scripts/social-one-pager.ts",
-    "shot-list": "node scripts/photo-shot-list.ts"
+    "shot-list": "node scripts/photo-shot-list.ts",
+    "social:render": "node scripts/social-cards/render.ts",
+    "social:mix": "node scripts/social-cards/mix.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",

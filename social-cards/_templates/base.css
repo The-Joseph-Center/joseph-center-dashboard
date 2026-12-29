@@ -1,0 +1,70 @@
+/*
+ * Shared card styles. Colours, fonts and per-ratio sizes are injected by the
+ * renderer as custom properties (scripts/social-cards/render.ts), so this file
+ * holds layout only. Every text element that can grow carries data-fit: the
+ * renderer shrinks it to fit, down to data-min, and fails the render if it
+ * still overflows. Nothing is ever clipped silently.
+ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: var(--w); height: var(--h); overflow: hidden; }
+body {
+  background: var(--bg);
+  color: var(--cream);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: geometricPrecision;
+}
+.card {
+  width: 100%; height: 100%;
+  padding: var(--my) var(--mx);
+  display: flex; flex-direction: column;
+}
+.stack {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.footer {
+  display: flex; justify-content: space-between;
+  /* An image's baseline is its bottom edge, so this sits the URL's baseline on the logo's foot. */
+  align-items: last baseline;
+  /* Lifts the row so the URL's descenders stay out of the bottom margin. */
+  padding-bottom: calc(var(--url) * 0.35);
+}
+.footer img { width: var(--logo); height: var(--logo); display: block; }
+/* Even line lengths: no single word stranded on a last line. */
+.label, .tagline, .headline, .subline, .action { text-wrap: balance; }
+
+.url { font-size: var(--url); font-weight: 600; letter-spacing: 0.02em; line-height: 1; }
+
+.rule { width: 160px; height: 4px; background: var(--gold); flex: none; }
+
+/* stat */
+.prefix {
+  font-size: var(--prefix); font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.15em; line-height: 1.2;
+}
+.figure {
+  font-family: var(--font-heading); font-weight: 900; color: var(--gold);
+  font-size: var(--figure); line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums lining-nums;
+  /* 92%, not 100%: a long figure shrinks before it touches the side margins. */
+  white-space: nowrap; max-width: 92%;
+}
+.label { font-size: var(--label); font-weight: 600; line-height: 1.2; max-width: 100%; }
+.tagline { font-size: var(--tagline); font-weight: 400; line-height: 1.3; max-width: 100%; }
+.stat .prefix { margin-bottom: calc(var(--figure) * 0.02); }
+.stat .label { margin-top: calc(var(--figure) * 0.06); }
+.stat .rule { margin: calc(var(--label) * 0.8) 0; }
+
+/* statement and cta */
+.headline {
+  font-family: var(--font-heading); font-weight: 800;
+  font-size: var(--headline); line-height: 1.15; letter-spacing: -0.01em; max-width: 100%;
+}
+.subline { font-size: var(--tagline); line-height: 1.3; max-width: 100%; }
+.statement .rule, .cta .rule { margin: calc(var(--headline) * 0.6) 0; }
+.action {
+  font-family: var(--font-heading); font-weight: 800; color: var(--gold);
+  font-size: var(--action); line-height: 1.1; max-width: 100%;
+}

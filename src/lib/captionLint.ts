@@ -328,6 +328,18 @@ export function lintCaption(
   };
 }
 
+/**
+ * The wording checks alone — banned phrases and retired figures — for text
+ * that is not a caption, such as the words on a designed social card. Links,
+ * hashtags and sign-offs do not apply to an image.
+ */
+export function lintCopy(text: string): Finding[] {
+  const findings: Finding[] = [];
+  checkTerminology(text, findings);
+  checkRetiredFacts(text, findings);
+  return findings;
+}
+
 /** Every platform at once, for a caption being cross-posted. */
 export function lintAll(
   caption: string,
