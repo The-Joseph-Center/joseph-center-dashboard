@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 import { expandCard, mixRowsFor, type CardFile } from '../src/lib/cardSpec.ts';
 import { factById } from '../src/lib/socialStandards.ts';
 
-const CARD: CardFile = JSON.parse(readFileSync(new URL('../social-cards/2027/01-jan/2027-01-06_wed_guests-served.json', import.meta.url), 'utf8'));
-const SLUG = 'guests-served';
+const CARD: CardFile = JSON.parse(readFileSync(new URL('../social-cards/2027/01-jan/2027-01-06_wed_plates-served.json', import.meta.url), 'utf8'));
+const SLUG = 'plates-served';
 const clone = (): CardFile => structuredClone(CARD);
 
 test('card: the 1/6 card expands to FB files, the IG carousel and one LinkedIn landscape file', () => {
@@ -18,12 +18,12 @@ test('card: the 1/6 card expands to FB files, the IG carousel and one LinkedIn l
   assert.deepEqual(errors, []);
   const names = jobs.map((j) => `${j.stem}${j.unverified ? ' UNVERIFIED' : ''}`).sort();
   assert.deepEqual(names, [
-    '2027-01-06_wed_guests-served_fb_1x1 UNVERIFIED',
-    '2027-01-06_wed_guests-served_fb_4x5 UNVERIFIED',
-    '2027-01-06_wed_guests-served_ig_4x5_s1 UNVERIFIED',
-    '2027-01-06_wed_guests-served_ig_4x5_s2',
-    '2027-01-06_wed_guests-served_ig_4x5_s3',
-    '2027-01-06_wed_guests-served_li_191x100 UNVERIFIED',
+    '2027-01-06_wed_plates-served_fb_1x1',
+    '2027-01-06_wed_plates-served_fb_4x5',
+    '2027-01-06_wed_plates-served_ig_4x5_s1',
+    '2027-01-06_wed_plates-served_ig_4x5_s2',
+    '2027-01-06_wed_plates-served_ig_4x5_s3',
+    '2027-01-06_wed_plates-served_li_191x100',
   ]);
 });
 
@@ -33,20 +33,26 @@ test('card: without a carousel, FB and IG share untagged files and LinkedIn gets
   const { jobs, errors } = expandCard(c, SLUG);
   assert.deepEqual(errors, []);
   assert.deepEqual(jobs.map((j) => `${j.stem}:${j.use}`).sort(), [
-    '2027-01-06_wed_guests-served_1x1:FB / IG',
-    '2027-01-06_wed_guests-served_4x5:FB / IG',
-    '2027-01-06_wed_guests-served_li_191x100:LI',
+    '2027-01-06_wed_plates-served_1x1:FB / IG',
+    '2027-01-06_wed_plates-served_4x5:FB / IG',
+    '2027-01-06_wed_plates-served_li_191x100:LI',
   ]);
   c.platforms = ['li'];
-  assert.deepEqual(expandCard(c, SLUG).jobs.map((j) => j.stem), ['2027-01-06_wed_guests-served_li_191x100']);
+  assert.deepEqual(expandCard(c, SLUG).jobs.map((j) => j.stem), ['2027-01-06_wed_plates-served_li_191x100']);
 });
 
-test('card: the guests figure stays unverified while FACTS says so', () => {
-  assert.equal(factById('guests-annually')?.confidence, 'unverified', 'if this fails, the fact was verified: update the card and this test');
+test('card: the 1/6 card is verified, on the 2026 plates figure', () => {
+  assert.equal(CARD.status, 'verified');
+  assert.equal(CARD.source?.fact, 'plates-served-2026');
+  assert.equal(factById('plates-served-2026')?.confidence, 'verified');
+  assert.ok(expandCard(CARD, SLUG).jobs.every((j) => !j.unverified));
+});
+
+test('card: an unverified fact cannot be marked verified (the old 5,600 guests figure)', () => {
+  assert.equal(factById('guests-annually')?.confidence, 'unverified', 'if this fails, the fact was verified: update this test');
   const c = clone();
   c.status = 'verified';
-  c.source!.verified_by = 'Eric';
-  c.source!.verified_on = '2026-12-29';
+  c.source = { fact: 'guests-annually', period: '2025', verified_by: 'Eric', verified_on: '2026-12-29' };
   const { errors } = expandCard(c, SLUG);
   assert.ok(errors.some((e) => /guests-annually" is unverified/.test(e)), errors.join('\n'));
 });

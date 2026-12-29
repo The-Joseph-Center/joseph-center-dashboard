@@ -519,6 +519,17 @@ export const FACTS: Fact[] = [
     note: 'Always pair "Western Slope" with "16 counties" when being specific.',
   },
   {
+    id: 'plates-served-2026',
+    claim: 'More than 4,400 plates served in 2026',
+    confidence: 'verified',
+    source: 'Monthly stats sheet via the dashboard\u2019s Program numbers page (4,477 for March\u2013December), matching the staff year-end total; confirmed by Eric',
+    verifiedOn: '2026-12-29',
+    note:
+      'A floor, not the full year: January and February 2026 are not in the ' +
+      'sheet (staff changeover), and can only add to it. Say "more than 4,400", ' +
+      'never "4,477 in 2026". Replace when January and February are found.',
+  },
+  {
     id: 'funding-model',
     claim: '100% community and foundation funded, with no government grants',
     confidence: 'verified',

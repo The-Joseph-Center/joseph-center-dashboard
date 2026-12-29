@@ -1,7 +1,7 @@
 /**
  * Render social cards: JSON source → PNG, one file per output.
  *
- *   pnpm social:render social-cards/2027/01-jan/2027-01-06_wed_guests-served.json
+ *   pnpm social:render social-cards/2027/01-jan/2027-01-06_wed_plates-served.json
  *   pnpm social:render --month 2027-01
  *   pnpm social:render --all
  *   options: --csv <path>   write image-mix rows somewhere other than social-cards/image-mix.csv

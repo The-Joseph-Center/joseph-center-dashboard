@@ -9,7 +9,7 @@ Full spec: `docs/social-image-system-code-handoff.md` in the workspace.
 Run from the `dashboard/` folder.
 
 ```
-pnpm social:render social-cards/2027/01-jan/2027-01-06_wed_guests-served.json   # one card
+pnpm social:render social-cards/2027/01-jan/2027-01-06_wed_plates-served.json   # one card
 pnpm social:render --month 2027-01                                              # a month
 pnpm social:render --all                                                        # everything
 pnpm social:mix 2027-01                                                         # people-vs-cards report
