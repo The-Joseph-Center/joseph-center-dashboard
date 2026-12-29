@@ -7,7 +7,8 @@
  */
 import { ref, computed, onMounted } from 'vue';
 import { RouterLink } from 'vue-router';
-import { FolderOpen, Upload, X, RotateCcw, Film, ImageIcon, Loader2, AlertTriangle } from 'lucide-vue-next';
+import { FolderOpen, Upload, X, RotateCcw, Film, ImageIcon, Loader2, AlertTriangle, Camera, Copy, Check } from 'lucide-vue-next';
+import type { CreditLines } from '@/lib/photoCredit';
 import DashboardLayout from '@/components/layout/DashboardLayout.vue';
 import { apiFetch } from '@/lib/api';
 import { useDriveUploads, type UploadItem } from '@/composables/useDriveUploads';
@@ -17,6 +18,23 @@ interface Category {
   id: string; folder: string; shots: string[]; caution: string | null;
   target: { photos: number; clips: number }; have: { photos: number; clips: number };
   folderUrl: string; recent: { name: string; at: string }[];
+  volunteer?: { name: string; credit: { summary: string; lines: CreditLines | null } | null }[];
+}
+
+// ─── Volunteer photo credits ─────────────────────────────────────────────
+// Found by file name, because that is what Drive and Metricool's picker show.
+const creditQuery = ref('');
+const volunteerPhotos = computed(() => categories.value.flatMap((c) => (c.volunteer ?? []).map((v) => ({ ...v, folder: c.folder }))));
+const creditMatches = computed(() => {
+  const q = creditQuery.value.trim().toLowerCase();
+  const list = q ? volunteerPhotos.value.filter((v) => v.name.toLowerCase().includes(q)) : volunteerPhotos.value;
+  return list.slice(0, 12);
+});
+const copiedLine = ref('');
+async function copyLine(text: string) {
+  await navigator.clipboard.writeText(text).catch(() => {});
+  copiedLine.value = text;
+  setTimeout(() => { if (copiedLine.value === text) copiedLine.value = ''; }, 1800);
 }
 
 const loading = ref(true);
@@ -191,6 +209,31 @@ async function addToLibrary() {
         </p>
       </section>
 
+      <!-- Volunteer photo credits -->
+      <section v-if="volunteerPhotos.length" class="widget credits">
+        <h2 class="credits__title"><Camera :size="16" aria-hidden="true" /> Photo credits</h2>
+        <p class="credits__hint">
+          Using a volunteer's photo? Paste their credit at the end of the caption, as they asked.
+          Find the photo by its file name.
+        </p>
+        <input v-model="creditQuery" class="input credits__search" type="search" placeholder="Part of the file name, e.g. food-pantry_2027-01" aria-label="Find a photo by file name" />
+        <ul class="credits__list">
+          <li v-for="v in creditMatches" :key="v.name" class="credits__item">
+            <span class="credits__file">{{ v.name }} <small>{{ v.folder }}</small></span>
+            <template v-if="v.credit?.lines">
+              <span v-for="row in [{ k: 'Facebook / LinkedIn', t: v.credit.lines.facebook }, { k: 'Instagram', t: v.credit.lines.instagram }]" :key="row.k" class="credits__line">
+                <small>{{ row.k }}</small> <code>{{ row.t }}</code>
+                <button class="icon-btn" :aria-label="`Copy the ${row.k} credit`" @click="copyLine(row.t)">
+                  <Check v-if="copiedLine === row.t" :size="14" /><Copy v-else :size="14" />
+                </button>
+              </span>
+            </template>
+            <span v-else class="credits__none">{{ v.credit?.summary ?? 'Photographer unknown' }}<template v-if="v.credit?.summary === 'Not answered yet'"> — no credit until they choose; they're asked on their upload page</template></span>
+          </li>
+          <li v-if="!creditMatches.length" class="credits__none">No volunteer photo matches that.</li>
+        </ul>
+      </section>
+
       <!-- What there is -->
       <div class="grid">
         <article v-for="c in categories" :key="c.id" class="widget cat">
@@ -267,6 +310,18 @@ async function addToLibrary() {
 .meter__label strong { color: var(--color-text); }
 .meter__track { height: .45rem; background: var(--color-bg); border-radius: 999px; overflow: hidden; }
 .meter__fill { display: block; height: 100%; background: var(--color-primary-strong); border-radius: 999px; }
+.credits { margin: 0 0 1.25rem; }
+.credits__title { display: flex; gap: .45rem; align-items: center; font-size: 1rem; margin: 0 0 .35rem; }
+.credits__hint { font-size: .8125rem; color: var(--color-text-secondary); margin: 0 0 .6rem; }
+.credits__search { max-width: 24rem; margin-bottom: .6rem; }
+.credits__list { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.credits__item { display: grid; gap: .2rem; font-size: .8125rem; }
+.credits__file { font-weight: 600; overflow-wrap: anywhere; }
+.credits__file small { font-weight: 400; color: var(--color-text-secondary); margin-left: .35rem; }
+.credits__line { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.credits__line small { color: var(--color-text-secondary); min-width: 8.5rem; }
+.credits__line code { overflow-wrap: anywhere; }
+.credits__none { color: var(--color-text-secondary); }
 .cat__recent { font-size: .75rem; color: var(--color-text-secondary); margin: .3rem 0 0; overflow-wrap: anywhere; }
 .cat__more { margin-top: .6rem; font-size: .8125rem; }
 .cat__more summary { cursor: pointer; color: var(--color-primary-strong); font-weight: 600; }

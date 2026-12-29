@@ -676,7 +676,10 @@ export const CHECKLIST: ChecklistItem[] = [
   { id: 'retired-facts', text: 'No retired figures', check: 'machine' },
 
   { id: 'last-names', text: 'No last names of staff or guests', check: 'human' },
-  { id: 'permissions', text: 'Permission confirmed for everyone named or pictured', check: 'human' },
+  // Volunteer photo credit rides on this item rather than adding an eighth: the
+  // human list has to stay short enough to hold in your head (see the test).
+  // The credit lines themselves come ready-made from the photo library page.
+  { id: 'permissions', text: 'Permission confirmed for everyone named or pictured; a volunteer\'s photo is credited the way they asked', check: 'human' },
   { id: 'not-a-repeat', text: 'Not a repeat of wording used recently', check: 'human' },
   { id: 'voice', text: 'Dignified and hopeful — not a sob story, no pity, no hardship-heavy appeal', check: 'human' },
   { id: 'claims-backed', text: 'Every outcome claim is backed by a verified fact', check: 'human' },

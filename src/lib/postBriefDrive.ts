@@ -383,7 +383,7 @@ export async function ensureLibrary(token: string): Promise<Library> {
   return { root, folders: Object.fromEntries(SHOT_CATEGORIES.map((c, i) => [c.id, ids[i]!])) };
 }
 
-export interface MediaFile { id: string; name: string; mimeType: string; createdTime: string }
+export interface MediaFile { id: string; name: string; mimeType: string; createdTime: string; appProperties?: Record<string, string> }
 
 /** The (untrashed) files directly inside `parent` that this app can see, newest first. */
 export async function listMedia(token: string, parent: string): Promise<MediaFile[]> {
@@ -394,7 +394,7 @@ export async function listMedia(token: string, parent: string): Promise<MediaFil
     const r = await call<{ files: MediaFile[]; nextPageToken?: string }>(
       token,
       `${API}?q=${q}&corpora=drive&driveId=${SHARED_DRIVE_ID}&includeItemsFromAllDrives=true&${IN_DRIVE}` +
-        `&orderBy=createdTime desc&pageSize=1000&fields=nextPageToken,files(id,name,mimeType,createdTime)` +
+        `&orderBy=createdTime desc&pageSize=1000&fields=nextPageToken,files(id,name,mimeType,createdTime,appProperties)` +
         (page ? `&pageToken=${encodeURIComponent(page)}` : '')
     );
     out.push(...r.files);

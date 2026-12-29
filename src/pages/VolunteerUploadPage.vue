@@ -7,9 +7,14 @@
  *
  * Their photos go to a review folder; nothing is posted from there. So this
  * page asks only what a reviewer needs, and says plainly what happens next.
+ *
+ * It also asks, once, how they would like to be credited (photoCredit.ts):
+ * credit is what JC can offer a volunteer photographer, so they choose the
+ * name and the links, or no credit at all, and can change it any time.
  */
 import { ref, computed, onMounted } from 'vue';
-import { Upload, X, RotateCcw, Film, ImageIcon, Loader2, CheckCircle, AlertTriangle } from 'lucide-vue-next';
+import { Upload, X, RotateCcw, Film, ImageIcon, Loader2, CheckCircle, AlertTriangle, Camera } from 'lucide-vue-next';
+import { CREDIT_NAME_MAX, displayUrl, type CreditChoice, type CreditLinkStatus } from '@/lib/photoCredit';
 import { useDriveUploads, type UploadItem } from '@/composables/useDriveUploads';
 import { SHOT_CATEGORIES, PHOTO_RULES } from '@/lib/photoLibrary';
 import { VOLUNTEER_RECOGNIZABLE, VOLUNTEER_CHILDREN, MAX_FILES_PER_SEND, ABOUT_MAX } from '@/lib/volunteerUpload';
@@ -28,6 +33,45 @@ const children = ref('');
 const sending = ref(false);
 const sendError = ref('');
 const sentCount = ref(0);
+
+// Credit: what is saved, and the form for changing it.
+interface SavedCredit { choice: CreditChoice | null; name: string; url: string | null; instagram: string | null; linkStatus: CreditLinkStatus | null }
+const credit = ref<SavedCredit | null>(null);
+const editingCredit = ref(false);
+const creditChoice = ref<CreditChoice | ''>('');
+const creditName = ref('');
+const creditUrl = ref('');
+const creditIg = ref('');
+const savingCredit = ref(false);
+const creditError = ref('');
+/** Expired or full links can still change their credit; a revoked one cannot. */
+const creditOnly = ref(false);
+const creditAnswered = computed(() => Boolean(credit.value?.choice));
+const showCredit = computed(() => state.value === 'ready' || (state.value === 'bad' && creditOnly.value));
+
+function editCredit() {
+  const c = credit.value;
+  creditChoice.value = c?.choice ?? '';
+  creditName.value = c?.name ?? '';
+  creditUrl.value = c?.url ? displayUrl(c.url) : '';
+  creditIg.value = c?.instagram ? `@${c.instagram}` : '';
+  creditError.value = '';
+  editingCredit.value = true;
+}
+
+async function saveCredit() {
+  if (!creditChoice.value) { creditError.value = 'Choose whether you would like to be credited.'; return; }
+  savingCredit.value = true; creditError.value = '';
+  try {
+    const d = await call({ action: 'credit', choice: creditChoice.value, name: creditName.value, url: creditUrl.value, instagram: creditIg.value });
+    credit.value = d.credit;
+    editingCredit.value = false;
+  } catch (e) {
+    creditError.value = (e as Error).message;
+  } finally {
+    savingCredit.value = false;
+  }
+}
 
 async function call(payload: Record<string, unknown>) {
   const res = await fetch('/.netlify/functions/volunteer-upload', {
@@ -51,7 +95,13 @@ onMounted(async () => {
   try {
     const d = await call({ action: 'hello' });
     name.value = d.name; filesLeft.value = d.filesLeft;
-    if (d.status !== 'active') { state.value = 'bad'; message.value = d.message; return; }
+    credit.value = d.credit ?? null;
+    if (!creditAnswered.value) editCredit();
+    if (d.status !== 'active') {
+      state.value = 'bad'; message.value = d.message;
+      creditOnly.value = d.status !== 'revoked';
+      return;
+    }
     state.value = 'ready';
   } catch (e) {
     state.value = 'bad'; message.value = (e as Error).message;
@@ -61,7 +111,7 @@ onMounted(async () => {
 const chosen = computed(() => SHOT_CATEGORIES.find((c) => c.id === categoryId.value));
 const today = new Date().toLocaleDateString('en-CA');
 const canSend = computed(() =>
-  !sending.value && !up.busy.value && up.refs.value.length > 0 &&
+  !sending.value && !up.busy.value && up.refs.value.length > 0 && creditAnswered.value && !editingCredit.value &&
   categoryId.value && takenOn.value && recognizable.value && children.value,
 );
 
@@ -125,7 +175,55 @@ const isVideo = (i: UploadItem) => i.mime.startsWith('video/') || /\.(mov|mp4|m4
         Hi {{ name }} — thank you for taking photos for us. Send them here, a few at a time or all at once.
         Our team looks at everything before anything is posted.
       </p>
+    </template>
 
+    <section v-if="showCredit" class="credit" aria-labelledby="credit-title">
+      <h2 id="credit-title" class="credit__title"><Camera :size="16" aria-hidden="true" /> How should we credit you?</h2>
+      <template v-if="!editingCredit && credit?.choice">
+        <p v-if="credit.choice === 'none'" class="credit__now">We won't credit you by name. <button class="link" @click="editCredit">Change</button></p>
+        <p v-else class="credit__now">
+          We'll credit you as <strong>{{ credit.name }}</strong><template v-if="credit.url"> · {{ displayUrl(credit.url) }}</template><template v-if="credit.instagram"> · @{{ credit.instagram }}</template>.
+          <span v-if="credit.linkStatus === 'pending'" class="vol__muted"> Our team checks links before we use them.</span>
+          <span v-else-if="credit.linkStatus === 'rejected'" class="vol__muted"> We can't use that link, so we'll credit your name.</span>
+          <button class="link" @click="editCredit">Change</button>
+        </p>
+      </template>
+      <template v-else>
+        <p class="credit__lead">
+          When we post one of your photos, we'll credit you in the caption, and can link to your other work.
+          You can change this any time.
+        </p>
+        <fieldset class="field">
+          <legend class="sr">Credit</legend>
+          <label class="choice"><input v-model="creditChoice" type="radio" name="credit" value="credit" /> Yes, credit me</label>
+          <label class="choice"><input v-model="creditChoice" type="radio" name="credit" value="none" /> Please don't credit me</label>
+        </fieldset>
+        <template v-if="creditChoice === 'credit'">
+          <label class="field">
+            <span class="field__label">Name to credit</span>
+            <input v-model="creditName" class="input" :maxlength="CREDIT_NAME_MAX" autocomplete="name" placeholder="e.g. your name, or your studio's" />
+          </label>
+          <label class="field">
+            <span class="field__label">Your website or portfolio <small>(optional)</small></span>
+            <input v-model="creditUrl" class="input" inputmode="url" autocomplete="url" autocapitalize="off" placeholder="e.g. yourname.com" />
+          </label>
+          <label class="field">
+            <span class="field__label">Your Instagram <small>(optional)</small></span>
+            <input v-model="creditIg" class="input" autocapitalize="off" placeholder="@yourhandle" />
+          </label>
+          <p class="vol__hint">On Instagram we tag your handle, because links in captions don't work there. Our team checks links before we use them.</p>
+        </template>
+        <div class="send">
+          <button class="btn" :disabled="savingCredit || !creditChoice" @click="saveCredit">
+            <Loader2 v-if="savingCredit" :size="16" class="spin" aria-hidden="true" /> Save
+          </button>
+          <button v-if="credit?.choice" class="btn btn--ghost" @click="editingCredit = false">Cancel</button>
+        </div>
+        <p v-if="creditError" class="vol__err" role="alert">{{ creditError }}</p>
+      </template>
+    </section>
+
+    <template v-if="state === 'ready'">
       <details class="vol__rules">
         <summary>The photo rules (a quick reminder)</summary>
         <ul><li v-for="r in PHOTO_RULES" :key="r">{{ r }}</li></ul>
@@ -186,6 +284,7 @@ const isVideo = (i: UploadItem) => i.mime.startsWith('video/') || /\.(mov|mp4|m4
         </li>
       </ul>
 
+      <p v-if="!creditAnswered || editingCredit" class="vol__muted">Save how you'd like to be credited (above) before sending.</p>
       <div class="send">
         <button class="btn" :disabled="!canSend" @click="send">
           <Loader2 v-if="sending" :size="16" class="spin" aria-hidden="true" />
@@ -227,6 +326,13 @@ const isVideo = (i: UploadItem) => i.mime.startsWith('video/') || /\.(mov|mp4|m4
 .caution { display: flex; gap: .4rem; align-items: baseline; color: #8a4a1f; font-size: .875rem; margin: -.4rem 0 1rem; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .pick { width: fit-content; cursor: pointer; }
+.credit { border: 1px solid var(--color-border, #ddd6c6); border-radius: .75rem; padding: 1rem 1.1rem .4rem; margin: 0 0 1.5rem; background: var(--color-surface, #fff); }
+.credit__title { display: flex; gap: .45rem; align-items: center; font-size: 1rem; margin: 0 0 .5rem; }
+.credit__lead { margin: 0 0 .8rem; font-size: .9375rem; }
+.credit__now { margin: 0 0 .7rem; overflow-wrap: anywhere; }
+.credit__now .link { margin-left: .4rem; }
+.credit .send { margin-bottom: .8rem; }
+.link { background: none; border: 0; padding: 0; font: inherit; color: var(--color-primary-strong, #1b4d4a); text-decoration: underline; cursor: pointer; }
 
 .files { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; gap: .45rem; }
 .file { display: grid; grid-template-columns: 2.75rem 1fr auto auto; gap: .6rem; align-items: center; font-size: .875rem; }

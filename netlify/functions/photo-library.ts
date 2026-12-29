@@ -7,6 +7,7 @@ import {
   SHOT_CATEGORIES, category, libraryConsent, libraryFileName, countMedia,
 } from '../../src/lib/photoLibrary';
 import { libraryEligible, type QueueState } from '../../src/lib/postBriefQueue';
+import { CREDIT_COLUMNS, creditFromRow, creditLines, creditSummary, type CreditLines } from '../../src/lib/photoCredit';
 import {
   ensureLibrary, ensureTree, listMedia, getFile, fileInto, copyInto, extensionFor, folderUrl, type Library,
 } from '../../src/lib/postBriefDrive';
@@ -84,12 +85,32 @@ export async function handler(event: {
       }
 
       const lists = await Promise.all(SHOT_CATEGORIES.map((c) => listMedia(token, lib.folders[c.id]!)));
+
+      // Volunteer photos carry their upload link's id; credit is read live from
+      // the link, so a photographer's later change or opt-out applies everywhere.
+      const linkIds = [...new Set(lists.flat().filter((f) => f.appProperties?.source === 'volunteer').map((f) => Number(f.appProperties?.link)).filter((n) => Number.isInteger(n) && n > 0))];
+      const credits = new Map<number, { summary: string; lines: CreditLines | null }>();
+      if (linkIds.length) {
+        const rows = (await turso().execute({
+          sql: `SELECT id, name, ${CREDIT_COLUMNS} FROM upload_links WHERE id IN (${linkIds.map(() => '?').join(',')})`,
+          args: linkIds,
+        })).rows;
+        for (const r of rows) {
+          const c = creditFromRow(r);
+          credits.set(Number(r.id), { summary: creditSummary(c), lines: creditLines(c) });
+        }
+      }
+      const creditFor = (f: { appProperties?: Record<string, string> }) =>
+        f.appProperties?.source === 'volunteer' ? credits.get(Number(f.appProperties.link)) ?? null : null;
+
       const categories = SHOT_CATEGORIES.map((c, i) => ({
         id: c.id, folder: c.folder, shots: c.shots, caution: c.caution ?? null,
         target: { photos: c.photos, clips: c.clips },
         have: countMedia(lists[i]!),
         folderUrl: folderUrl(lib.folders[c.id]!),
-        recent: lists[i]!.slice(0, 5).map((f) => ({ name: f.name, at: f.createdTime })),
+        recent: lists[i]!.slice(0, 5).map((f) => ({ name: f.name, at: f.createdTime, credit: creditFor(f) })),
+        // Every volunteer photo in the category, so a credit can be found by file name.
+        volunteer: lists[i]!.filter((f) => f.appProperties?.source === 'volunteer').map((f) => ({ name: f.name, credit: creditFor(f) })),
       }));
       const waiting = await turso().execute(`SELECT COUNT(*) AS n FROM volunteer_batches WHERE state IN ('review', 'failed')`)
         .then((r) => Number(r.rows[0]!.n)).catch(() => 0);

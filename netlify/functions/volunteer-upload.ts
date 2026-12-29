@@ -13,6 +13,7 @@ import {
 import {
   createFolder, ensureReview, ensureTree, extensionFor, fileInto, getFile, startUpload,
 } from '../../src/lib/postBriefDrive';
+import { CREDIT_COLUMNS, checkCreditInput, creditFromRow, linkStatusAfterSave } from '../../src/lib/photoCredit';
 
 /**
  * The volunteer photographers' upload page talks to this. NO SIGN-IN: the
@@ -20,7 +21,8 @@ import {
  * checked on every request. Everything is POST so the secret never sits in a
  * URL or a log line.
  *
- *   { t, action: 'hello' }    who the link is for, and whether it still works
+ *   { t, action: 'hello' }    who the link is for, whether it still works, and their credit
+ *   { t, action: 'credit', choice, name?, url?, instagram? }   how they want to be credited
  *   { t, action: 'start', name, mime, size }   one upload session into Incoming
  *   { t, action: 'submit', files, category, takenOn, about, recognizable, children }
  *
@@ -36,7 +38,7 @@ const REVIEW_URL = 'https://dashboard.josephcentergj.com/library/volunteers';
 const now = () => Math.floor(Date.now() / 1000);
 const denverToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
 
-interface Link { id: number; name: string; email: string | null; expires_at: number; revoked_at: number | null; max_files: number; used_files: number }
+interface Link { id: number; name: string; email: string | null; expires_at: number; revoked_at: number | null; max_files: number; used_files: number; [k: string]: unknown }
 
 export async function handler(event: { httpMethod: string; headers: Record<string, string | undefined>; body: string | null }) {
   if (event.httpMethod !== 'POST') return reply(405, { error: 'Method not allowed' });
@@ -47,19 +49,39 @@ export async function handler(event: { httpMethod: string; headers: Record<strin
 
   const db = turso();
   const link = (await db.execute({
-    sql: 'SELECT id, name, email, expires_at, revoked_at, max_files, used_files FROM upload_links WHERE token_hash = ?',
+    sql: `SELECT id, name, email, expires_at, revoked_at, max_files, used_files, ${CREDIT_COLUMNS} FROM upload_links WHERE token_hash = ?`,
     args: [await hashSecret(body.t)],
   })).rows[0] as unknown as Link | undefined;
   if (!link) return reply(404, { error: 'This link is not valid. Check you copied all of it.' });
 
   const status = linkStatus({ expiresAt: link.expires_at, revokedAt: link.revoked_at, maxFiles: link.max_files, usedFiles: link.used_files }, now());
   const firstName = link.name.split(/\s+/)[0];
+  const credit = creditFromRow(link);
 
   if (body.action === 'hello') {
     return reply(200, {
       name: firstName, status, message: status === 'active' ? null : LINK_STATUS_TEXT[status],
       expiresAt: link.expires_at, filesLeft: Math.max(0, link.max_files - link.used_files),
+      credit: { choice: credit.choice, name: credit.name, url: credit.url, instagram: credit.instagram, linkStatus: credit.linkStatus },
     });
+  }
+
+  // ─── Credit ───────────────────────────────────────────────────────────────
+  // Allowed on an expired or full link too, so a photographer can always change
+  // how they are credited, or opt out, for photos already sent. Not once revoked.
+  if (body.action === 'credit') {
+    if (status === 'revoked') return reply(403, { error: LINK_STATUS_TEXT.revoked });
+    const checked = checkCreditInput(body, link.name);
+    if ('reason' in checked) return reply(400, { error: checked.reason });
+    const c = checked.credit;
+    const linkState = linkStatusAfterSave(credit, c);
+    const keepReview = linkState !== null && linkState === credit.linkStatus;
+    await db.execute({
+      sql: `UPDATE upload_links SET credit_choice = ?, credit_name = ?, credit_url = ?, credit_instagram = ?, credit_updated_at = ?,
+              credit_link_status = ?${keepReview ? '' : ', credit_link_reviewed_by = NULL, credit_link_reviewed_at = NULL'} WHERE id = ?`,
+      args: [c.choice, c.choice === 'credit' ? c.name : null, c.url, c.instagram, now(), linkState, link.id],
+    });
+    return reply(200, { credit: { ...c, linkStatus: linkState } });
   }
   if (status !== 'active') return reply(403, { error: LINK_STATUS_TEXT[status] });
   if (!driveConfigured()) return reply(503, { error: 'Uploads are not available right now. Please try again later.' });
@@ -95,6 +117,7 @@ export async function handler(event: { httpMethod: string; headers: Record<strin
 
   // ─── The send ─────────────────────────────────────────────────────────────
   if (body.action === 'submit') {
+    if (!credit.choice) return reply(400, { error: 'Tell us how you would like to be credited first (at the top of the page).' });
     const checked = checkSend(body, denverToday());
     if ('reason' in checked) return reply(400, { error: checked.reason });
     const send: VolunteerSend = checked.send;

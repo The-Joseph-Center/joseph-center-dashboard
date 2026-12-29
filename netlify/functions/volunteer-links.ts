@@ -8,6 +8,7 @@ import {
   hashSecret, linkStatus, newSecret,
 } from '../../src/lib/volunteerUpload';
 import { ensureLibrary, extensionFor, fileInto, folderUrl, listMedia, trashFile } from '../../src/lib/postBriefDrive';
+import { creditFromRow, creditLines, creditSummary } from '../../src/lib/photoCredit';
 
 /**
  * The content team's side of volunteer uploads.
@@ -16,6 +17,8 @@ import { ensureLibrary, extensionFor, fileInto, folderUrl, listMedia, trashFile 
  *   GET ?batch=N        a send's files
  *   POST create {name, email?, days}   a new personal link — its URL is shown ONCE
  *   POST revoke {id}
+ *   POST credit-link {id, decision: 'approve' | 'reject'}
+ *        a photographer's website/handle, checked once before any caption uses it
  *   POST accept {batchId, fileIds, category, recognizable, children}
  *        the chosen files move into the photo library; the rest go to the trash
  *   POST reject {batchId, note}        the whole send goes to the trash
@@ -75,6 +78,10 @@ export async function handler(event: {
         usedFiles: Number(l.used_files), maxFiles: Number(l.max_files), sends: Number(l.sends),
         lastUsedAt: l.last_used_at == null ? null : Number(l.last_used_at),
         status: linkStatus({ expiresAt: Number(l.expires_at), revokedAt: l.revoked_at == null ? null : Number(l.revoked_at), maxFiles: Number(l.max_files), usedFiles: Number(l.used_files) }, now()),
+        credit: (() => {
+          const c = creditFromRow(l);
+          return { ...c, summary: creditSummary(c), lines: creditLines(c) };
+        })(),
       })),
       batches: batches.map((b) => ({
         id: Number(b.id), volunteer: String(b.volunteer), volunteerEmail: b.volunteer_email == null ? null : String(b.volunteer_email),
@@ -117,11 +124,26 @@ export async function handler(event: {
     return r.rowsAffected ? reply(200, { ok: true }) : reply(404, { error: 'No such link, or it is already off.' });
   }
 
+  // ─── A photographer's credit link ─────────────────────────────────────────
+  // The website and handle go out under JC's name, so one look before first use.
+  // The photographer changing either puts it back to pending (volunteer-upload.ts).
+  if (body.action === 'credit-link') {
+    const decision = body.decision === 'approve' ? 'approved' : body.decision === 'reject' ? 'rejected' : null;
+    if (!decision) return reply(400, { error: 'Approve or reject.' });
+    const r = await db.execute({
+      sql: `UPDATE upload_links SET credit_link_status = ?, credit_link_reviewed_by = ?, credit_link_reviewed_at = ?
+            WHERE id = ? AND credit_link_status IS NOT NULL AND credit_choice = 'credit'`,
+      args: [decision, me, now(), Number(body.id)],
+    });
+    return r.rowsAffected ? reply(200, { ok: true, status: decision }) : reply(404, { error: 'That photographer has no link to review. Reload to see.' });
+  }
+
   // ─── Reviewing a send ─────────────────────────────────────────────────────
   if (body.action !== 'accept' && body.action !== 'reject') return reply(400, { error: 'Unknown action.' });
   const id = Number(body.batchId);
   const b = (await db.execute({
-    sql: `SELECT b.state, b.folder_id, b.children, l.id AS link_id, l.name FROM volunteer_batches b JOIN upload_links l ON l.id = b.link_id WHERE b.id = ?`,
+    sql: `SELECT b.state, b.folder_id, b.children, l.id AS link_id, l.name, l.credit_choice, l.credit_name, l.credit_url, l.credit_instagram, l.credit_link_status
+          FROM volunteer_batches b JOIN upload_links l ON l.id = b.link_id WHERE b.id = ?`,
     args: [id],
   })).rows[0];
   if (!b) return reply(404, { error: 'No such send.' });
@@ -158,13 +180,16 @@ export async function handler(event: {
     if (wanted.some((fid) => !inFolder.has(fid))) { await undo(); return reply(400, { error: 'Some files are no longer in the folder. Reload and try again.' }); }
 
     const lib = await ensureLibrary(token);
+    // A snapshot for anyone browsing Drive. The dashboard reads the live credit by link id.
+    const credit = creditSummary(creditFromRow(b));
     const target = lib.folders[cat.id]!;
     let n = (await listMedia(token, target)).length;
     const added = new Date();
     for (const fid of wanted) {
       const f = inFolder.get(fid)!;
       await fileInto(token, fid, folder, target, libraryFileName(cat, added, ++n, extensionFor({ name: f.name, mime: f.mimeType })),
-        `Photo library · from volunteer ${String(b.name)} (send #${id}) · reviewed by ${me} · ${consent.note}`,
+        `Photo library · from volunteer ${String(b.name)} (send #${id}) · reviewed by ${me} · ${consent.note} · ` +
+          `${credit} (as of ${new Date().toISOString().slice(0, 10)}; the current credit is on the dashboard's photo library page)`,
         { source: 'volunteer', batch: String(id), link: String(b.link_id), addedBy: me, recognizable: String(body.recognizable), children: String(body.children) });
     }
     // What was not kept goes with its folder to the trash (recoverable there for 30 days).

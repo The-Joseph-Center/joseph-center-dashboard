@@ -10,11 +10,13 @@ import { FolderOpen, Copy, Check, AlertTriangle, Loader2 } from 'lucide-vue-next
 import DashboardLayout from '@/components/layout/DashboardLayout.vue';
 import { apiFetch } from '@/lib/api';
 import { SHOT_CATEGORIES, RECOGNIZABLE_OPTIONS, CHILDREN_OPTIONS, libraryConsent } from '@/lib/photoLibrary';
+import { displayUrl, type PhotoCredit } from '@/lib/photoCredit';
 
 interface Link {
   id: number; name: string; email: string | null; createdBy: string; createdAt: number; expiresAt: number;
   usedFiles: number; maxFiles: number; sends: number; lastUsedAt: number | null;
   status: 'active' | 'expired' | 'revoked' | 'full';
+  credit: PhotoCredit & { summary: string };
 }
 interface Batch {
   id: number; volunteer: string; volunteerEmail: string | null; submittedAt: number; takenOn: string | null;
@@ -95,6 +97,17 @@ async function revoke(l: Link) {
   if (!res.ok) error.value = (await res.json().catch(() => ({}))).error || 'Could not turn it off.';
   await load();
 }
+
+// A photographer's website/handle goes out under JC's name: one look before first use.
+async function reviewCreditLink(l: Link, decision: 'approve' | 'reject') {
+  if (decision === 'reject' && !confirm(`Don't use ${l.credit.name}'s link? Their photos will be credited by name only. If they change the link, it comes back here.`)) return;
+  const res = await apiFetch('/.netlify/functions/volunteer-links', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'credit-link', id: l.id, decision }),
+  });
+  if (!res.ok) error.value = (await res.json().catch(() => ({}))).error || 'Could not save that.';
+  await load();
+}
+const creditWaiting = computed(() => links.value.filter((l) => l.credit?.choice === 'credit' && l.credit.linkStatus === 'pending'));
 
 // ─── Reviewing a send ─────────────────────────────────────────────────────
 const open = ref<{ id: number; files: ReviewFile[]; loading: boolean; category: string; recognizable: string; children: string; note: string; error: string; busy: boolean } | null>(null);
@@ -215,6 +228,9 @@ async function decide(b: Batch, action: 'accept' | 'reject') {
       <!-- Links -->
       <section class="block">
         <h2 class="block__title">Photographer links</h2>
+        <p v-if="creditWaiting.length" class="flag" role="status">
+          {{ creditWaiting.length }} photographer link{{ creditWaiting.length === 1 ? '' : 's' }} to check before use — open {{ creditWaiting.length === 1 ? 'it' : 'them' }} below, then Approve or Don't use.
+        </p>
         <p class="block__hint">
           Each volunteer gets their own link to a simple upload page — no sign-in. Send it to them yourself.
           A link can only send photos for review; it cannot see anything. It stops at its expiry, after 200 files, or when turned off.
@@ -237,10 +253,25 @@ async function decide(b: Batch, action: 'accept' | 'reject') {
 
         <div v-if="links.length" class="tablewrap">
           <table class="tbl">
-            <thead><tr><th>Photographer</th><th>Status</th><th>Files</th><th>Sends</th><th>Expires</th><th>Made by</th><th></th></tr></thead>
+            <thead><tr><th>Photographer</th><th>Credit</th><th>Status</th><th>Files</th><th>Sends</th><th>Expires</th><th>Made by</th><th></th></tr></thead>
             <tbody>
               <tr v-for="l in links" :key="l.id" :class="{ dim: l.status !== 'active' }">
                 <td>{{ l.name }}<span v-if="l.email" class="sub">{{ l.email }}</span></td>
+                <td class="credit">
+                  <template v-if="!l.credit?.choice"><span class="sub">Not answered yet</span></template>
+                  <template v-else-if="l.credit.choice === 'none'">No credit, as asked</template>
+                  <template v-else>
+                    {{ l.credit.name }}
+                    <a v-if="l.credit.url" class="sub" :href="l.credit.url" target="_blank" rel="noopener noreferrer nofollow">{{ displayUrl(l.credit.url) }}</a>
+                    <a v-if="l.credit.instagram" class="sub" :href="`https://www.instagram.com/${l.credit.instagram}/`" target="_blank" rel="noopener noreferrer nofollow">@{{ l.credit.instagram }}</a>
+                    <span v-if="l.credit.linkStatus === 'pending'" class="credit__act">
+                      <span class="flag">Link waiting</span>
+                      <button class="link" @click="reviewCreditLink(l, 'approve')">Approve</button>
+                      <button class="link" @click="reviewCreditLink(l, 'reject')">Don't use</button>
+                    </span>
+                    <span v-else-if="l.credit.linkStatus === 'rejected'" class="sub">Link not used · <button class="link" @click="reviewCreditLink(l, 'approve')">Approve after all</button></span>
+                  </template>
+                </td>
                 <td>{{ STATUS[l.status] }}</td>
                 <td>{{ l.usedFiles }} / {{ l.maxFiles }}</td>
                 <td>{{ l.sends }}</td>
@@ -270,6 +301,8 @@ async function decide(b: Batch, action: 'accept' | 'reject') {
 </template>
 
 <style scoped>
+.credit .sub { display: block; }
+.credit__act { display: flex; flex-wrap: wrap; gap: .25rem .6rem; align-items: center; margin-top: .25rem; }
 .crumb { margin: 0 0 1rem; font-size: .8125rem; }
 .state { color: var(--color-text-secondary); font-size: .875rem; }
 .state--err { color: #8a1f1f; }
