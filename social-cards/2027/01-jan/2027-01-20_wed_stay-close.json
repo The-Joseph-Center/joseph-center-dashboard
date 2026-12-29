@@ -1,0 +1,12 @@
+{
+  "template": "cta",
+  "post_date": "2027-01-20",
+  "platforms": ["fb", "ig", "li"],
+  "outputs": ["4x5", "1x1"],
+  "alt_text": "The Joseph Center graphic: \"Stay close to the work. Join our monthly newsletter.\"",
+  "data": {
+    "headline": "Stay close to the work.",
+    "action_line": "Join our monthly newsletter.",
+    "footer_url": "josephcentergj.com/newsletter"
+  }
+}
