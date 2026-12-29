@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BRAND_COLORS, BRAND_FONTS, MIN_TEXT_PX, contrastFloor, contrastRatio } from '../../src/lib/socialStandards.ts';
-import { RATIO_SIZE, cardFileName, monthFolder, nextVersion, sourceBaseName, type CardRatio } from '../../src/lib/cardNaming.ts';
+import { RATIO_SIZE, cardFileName, monthFolder, nextVersion, postFolder, sourceBaseName, type CardRatio } from '../../src/lib/cardNaming.ts';
 import { expandCard, mixRowsFor, type CardFile, type RenderJob } from '../../src/lib/cardSpec.ts';
 import { formatMixCsv, parseMixCsv, upsertCardRows, MIX_COLUMNS } from '../../src/lib/cardMix.ts';
 
@@ -39,6 +39,8 @@ const SIZES: Record<CardRatio, Sizes> = {
   '4x5': { mx: 90, my: 120, logo: 140, prefix: 44, figure: 360, label: 56, tagline: 40, url: 32, headline: 88, action: 64 },
   '1x1': { mx: 80, my: 80, logo: 110, prefix: 40, figure: 300, label: 50, tagline: 36, url: 32, headline: 76, action: 58 },
   '16x9': { mx: 120, my: 90, logo: 120, prefix: 40, figure: 300, label: 50, tagline: 36, url: 32, headline: 80, action: 58 },
+  // LinkedIn landscape, 1200×627. Short, so text starts smaller; nothing goes under the 32 px floor, and gold text stays at 48 px for contrast.
+  '191x100': { mx: 72, my: 44, logo: 80, prefix: 32, figure: 170, label: 36, tagline: 32, url: 32, headline: 60, action: 48 },
 };
 
 /** Instagram's profile grid shows 4x5 posts cropped to 3:4: 34 px off each side. */
@@ -303,11 +305,18 @@ async function main() {
         continue;
       }
 
-      const exportDir = join(dirname(file), 'export');
+      // One folder per post, so 01-06 and 01-16 can't be mixed up in a flat list.
+      const exportDir = join(dirname(file), 'export', postFolder(card.post_date, slug));
       const oldDir = join(exportDir, '_old');
       mkdirSync(oldDir, { recursive: true });
       const existing = [...readdirSync(exportDir), ...readdirSync(oldDir)];
       for (const { job, png } of drawn) {
+        // An identical image keeps its current file and version.
+        const current = readdirSync(exportDir).find((n) => n.startsWith(`${job.stem}_v`) && n.endsWith('.png'));
+        if (current && readFileSync(join(exportDir, current)).equals(png)) {
+          console.log(`  = ${current}  unchanged  (${job.use})`);
+          continue;
+        }
         const version = nextVersion(job.stem, existing);
         for (const n of readdirSync(exportDir)) {
           if (n.startsWith(`${job.stem}_v`) && n.endsWith('.png')) renameSync(join(exportDir, n), join(oldDir, n));

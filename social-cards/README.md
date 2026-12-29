@@ -22,7 +22,7 @@ Rendering needs Chrome or Edge installed (it uses whichever it finds; set `CHROM
 1. Copy an existing card JSON into the month folder and rename it for the **post date**: `2027-01-13_wed_topic-words.json`.
 2. Change the words in `data`, plus `post_date`, `platforms`, `outputs` and `alt_text`.
 3. If the card states a figure or a fact, point `source.fact` at its id in `FACTS` (`src/lib/socialStandards.ts`). Add the fact there first if it is new.
-4. Run `pnpm social:render` on it. Files appear in that month's `export/` folder.
+4. Run `pnpm social:render` on it. Files appear in a folder for that post inside the month's `export/` folder, for example `export/2027-01-16_sat_one-conversation/`.
 5. Look at them, then upload them to the shared drive and attach them in Metricool. Paste the alt text the script prints.
 
 A newline (`\n`) in any text forces a line break, for example between two sentences.
@@ -37,6 +37,14 @@ A newline (`\n`) in any text forces a line break, for example between two senten
 
 Templates live in `_templates/`: one HTML file each, sharing `base.css`. Sizes per ratio are in `scripts/social-cards/render.ts`.
 
+## Which file goes where
+
+- **LinkedIn** always gets its own landscape file, `_li_191x100` (1200×627, LinkedIn's guideline), whatever `outputs` lists.
+- **Facebook and Instagram** share the `outputs` sizes (`4x5`, `1x1`). Preview both in Metricool and pick per platform.
+- With a carousel, Instagram gets the slides instead, so the `outputs` files serve Facebook only and are tagged `_fb_`.
+
+The renderer prints which platforms each file is for.
+
 ## File names
 
 ```
@@ -49,9 +57,9 @@ Templates live in `_templates/`: one HTML file each, sharing `base.css`. Sizes p
 | `day` | `mon`–`sat`. Sundays are refused; Fridays are YouTube only, so FB/IG/LI cards on a Friday are refused too |
 | `slug` | 2–4 lowercase words joined by hyphens, about the **topic**. Never a person's name |
 | `platform` | `fb`, `ig` or `li` when a file is for one platform only. Every carousel slide is Instagram-only, so every slide has `ig` |
-| `ratio` | `4x5` (1080×1350), `1x1` (1080×1080), `16x9` (1920×1080) |
+| `ratio` | `4x5` (1080×1350), `1x1` (1080×1080), `16x9` (1920×1080), `191x100` (1200×627, LinkedIn) |
 | `s{n}` | Carousel slide number |
-| `v{nn}` | Version. Re-rendering never overwrites: the old file moves to `export/_old/` and the new one gets the next number |
+| `v{nn}` | Version. Re-rendering never overwrites: the old file moves to the post folder's `_old/` and the new one gets the next number. An image that comes out identical keeps its file and version |
 | `_UNVERIFIED` | The card states a fact that isn't verified yet. **Don't post these** |
 
 The rules are code (`src/lib/cardNaming.ts`) with tests, so a bad name fails before a file is written.
@@ -74,7 +82,7 @@ When a figure is confirmed:
 
 1. Update the fact in `FACTS` (`src/lib/socialStandards.ts`): the claim, `confidence: 'verified'`, `source` and `verifiedOn`. Run `pnpm test`. This one edit also updates the cheat sheet and the caption linter.
 2. In the card JSON, update the figure and wording, fill in `source.verified_by` and `source.verified_on`, and set `status` to `"verified"`.
-3. Re-render. The new version has no `_UNVERIFIED`, and the old one moves to `export/_old/`.
+3. Re-render. The new version has no `_UNVERIFIED`, and the old one moves to the post folder's `_old/`.
 
 ## The image-mix sheet
 

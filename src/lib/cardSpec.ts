@@ -74,6 +74,9 @@ export interface Expanded {
 }
 
 const RATIOS: CardRatio[] = ['4x5', '1x1', '16x9'];
+
+/** LinkedIn always gets its own landscape file at its recommended 1200×627, whatever `outputs` says. */
+export const LINKEDIN_RATIO: CardRatio = '191x100';
 const HEADLINE_MAX_WORDS = 14;
 
 function words(s: string): number {
@@ -171,14 +174,19 @@ export function expandCard(card: CardFile, slug: string): Expanded {
 
   const slides = [...(card.carousel ?? [])].sort((a, b) => a.slide - b.slide);
   const hasCarousel = slides.length > 0;
-  const shared = hasCarousel ? card.platforms.filter((p) => p !== 'ig') : card.platforms;
+  // LinkedIn is served by its own landscape file; Instagram by the carousel when there is one.
+  const shared = card.platforms.filter((p) => p !== 'li' && !(hasCarousel && p === 'ig'));
   if (hasCarousel && !card.platforms.includes('ig')) errors.push('The card has a carousel, but ig is not in platforms. Carousels are Instagram-only.');
 
-  // The single image: one shared file per ratio, for every platform not served by the carousel.
+  // The single image: one file per ratio for the remaining platforms. A file
+  // serving just one platform is tagged with it, as the naming rules require.
   if (shared.length) {
     for (const ratio of card.outputs) {
-      add({ template: card.template, data: card.data, ratio, unverified: !mainVerified, use: shared.map((p) => p.toUpperCase()).join(' / ') });
+      add({ template: card.template, data: card.data, ratio, platform: shared.length === 1 ? shared[0] : undefined, unverified: !mainVerified, use: shared.map((p) => p.toUpperCase()).join(' / ') });
     }
+  }
+  if (card.platforms.includes('li')) {
+    add({ template: card.template, data: card.data, ratio: LINKEDIN_RATIO, platform: 'li', unverified: !mainVerified, use: 'LI' });
   }
 
   slides.forEach((s, i) => {

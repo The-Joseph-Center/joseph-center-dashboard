@@ -13,17 +13,32 @@ const CARD: CardFile = JSON.parse(readFileSync(new URL('../social-cards/2027/01-
 const SLUG = 'guests-served';
 const clone = (): CardFile => structuredClone(CARD);
 
-test('card: the 1/6 card expands to exactly the five files in the handoff', () => {
+test('card: the 1/6 card expands to FB files, the IG carousel and one LinkedIn landscape file', () => {
   const { jobs, errors } = expandCard(CARD, SLUG);
   assert.deepEqual(errors, []);
   const names = jobs.map((j) => `${j.stem}${j.unverified ? ' UNVERIFIED' : ''}`).sort();
   assert.deepEqual(names, [
-    '2027-01-06_wed_guests-served_1x1 UNVERIFIED',
-    '2027-01-06_wed_guests-served_4x5 UNVERIFIED',
+    '2027-01-06_wed_guests-served_fb_1x1 UNVERIFIED',
+    '2027-01-06_wed_guests-served_fb_4x5 UNVERIFIED',
     '2027-01-06_wed_guests-served_ig_4x5_s1 UNVERIFIED',
     '2027-01-06_wed_guests-served_ig_4x5_s2',
     '2027-01-06_wed_guests-served_ig_4x5_s3',
+    '2027-01-06_wed_guests-served_li_191x100 UNVERIFIED',
   ]);
+});
+
+test('card: without a carousel, FB and IG share untagged files and LinkedIn gets its own', () => {
+  const c = clone();
+  delete c.carousel;
+  const { jobs, errors } = expandCard(c, SLUG);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(jobs.map((j) => `${j.stem}:${j.use}`).sort(), [
+    '2027-01-06_wed_guests-served_1x1:FB / IG',
+    '2027-01-06_wed_guests-served_4x5:FB / IG',
+    '2027-01-06_wed_guests-served_li_191x100:LI',
+  ]);
+  c.platforms = ['li'];
+  assert.deepEqual(expandCard(c, SLUG).jobs.map((j) => j.stem), ['2027-01-06_wed_guests-served_li_191x100']);
 });
 
 test('card: the guests figure stays unverified while FACTS says so', () => {

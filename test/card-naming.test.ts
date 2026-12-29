@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cardFileName, cardStem, checkSlug, dayCode, monthFolder, nextVersion, parseCardFileName, sourceBaseName,
+  RATIO_SIZE, cardFileName, cardStem, checkSlug, dayCode, monthFolder, nextVersion, parseCardFileName, postFolder, sourceBaseName,
 } from '../src/lib/cardNaming.ts';
 
 test('naming: the 1/6 card names match the handoff exactly', () => {
@@ -73,4 +73,13 @@ test('naming: the next version counts past files whatever their status', () => {
     '2027-01-06_wed_guests-served_4x5_v02.png',
     '2027-01-06_wed_guests-served_1x1_v07.png', // another stem
   ]), 3);
+});
+
+test('naming: LinkedIn landscape files and per-post folders', () => {
+  const name = cardFileName({ postDate: '2027-01-16', slug: 'one-conversation', platform: 'li', ratio: '191x100', version: 1, unverified: false });
+  assert.equal(name, '2027-01-16_sat_one-conversation_li_191x100_v01.png');
+  assert.equal(parseCardFileName(name)?.ratio, '191x100');
+  assert.deepEqual(RATIO_SIZE['191x100'], { width: 1200, height: 627 });
+  assert.equal(postFolder('2027-01-16', 'one-conversation'), '2027-01-16_sat_one-conversation');
+  assert.notEqual(postFolder('2027-01-06', 'guests-served').slice(0, 14), postFolder('2027-01-16', 'one-conversation').slice(0, 14));
 });

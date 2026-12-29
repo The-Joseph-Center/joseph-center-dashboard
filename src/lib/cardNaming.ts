@@ -3,13 +3,15 @@
  *
  *   {YYYY-MM-DD}_{day}_{slug}[_{platform}]_{ratio}[_s{n}]_v{nn}[_UNVERIFIED].png
  *
+ * Exports go in one folder per post: export/{YYYY-MM-DD}_{day}_{slug}/ (see postFolder).
+ *
  * Spec: docs/social-image-system-code-handoff.md §3. Pure functions, so the
  * renderer refuses a bad name before it writes a file, and the rules are
  * pinned by test/card-naming.test.ts.
  */
 
 export type CardPlatform = 'fb' | 'ig' | 'li';
-export type CardRatio = '4x5' | '1x1' | '16x9';
+export type CardRatio = '4x5' | '1x1' | '16x9' | '191x100';
 export type CardDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
 
 export const CARD_PLATFORMS: readonly CardPlatform[] = ['fb', 'ig', 'li'];
@@ -18,6 +20,8 @@ export const RATIO_SIZE: Record<CardRatio, { width: number; height: number }> = 
   '4x5': { width: 1080, height: 1350 },
   '1x1': { width: 1080, height: 1080 },
   '16x9': { width: 1920, height: 1080 },
+  // LinkedIn's own guideline for a landscape post image: 1.91:1.
+  '191x100': { width: 1200, height: 627 },
 };
 
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
@@ -98,7 +102,7 @@ export function cardFileName(n: CardName): string {
   return `${cardStem(n)}_v${String(n.version).padStart(2, '0')}${n.unverified ? '_UNVERIFIED' : ''}.png`;
 }
 
-const NAME_RE = /^(\d{4}-\d{2}-\d{2})_(mon|tue|wed|thu|fri|sat)_([a-z0-9-]+?)(?:_(fb|ig|li))?_(4x5|1x1|16x9)(?:_s(\d+))?_v(\d{2})(_UNVERIFIED)?\.png$/;
+const NAME_RE = /^(\d{4}-\d{2}-\d{2})_(mon|tue|wed|thu|fri|sat)_([a-z0-9-]+?)(?:_(fb|ig|li))?_(4x5|1x1|16x9|191x100)(?:_s(\d+))?_v(\d{2})(_UNVERIFIED)?\.png$/;
 
 /** Parse a card file name; null for anything that does not follow the pattern. */
 export function parseCardFileName(name: string): (CardName & { stem: string }) | null {
@@ -121,4 +125,9 @@ export function nextVersion(stem: string, existing: string[]): number {
     if (p && p.stem === stem) max = Math.max(max, p.version);
   }
   return max + 1;
+}
+
+/** The export folder for one post, e.g. 2027-01-16_sat_one-conversation. Same as the card file's base name. */
+export function postFolder(postDate: string, slug: string): string {
+  return sourceBaseName(postDate, slug);
 }
