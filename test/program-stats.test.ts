@@ -78,9 +78,11 @@ test('stats: monthly counts add up; untidy cells are left out, not zeroed', () =
   const r = buildYear(TABS, 2026);
   const row = (k: string) => r.rows.find((x) => x.key === k)!;
   assert.equal(row('kitchen meals per month|plates served per month').total, 470 + 495 + 1026);
-  const families = row('kitchen food boxes|families');   // "Familes" in March is the same row
-  assert.equal(families.total, 31);
-  assert.deepEqual(families.countedMonths, [3, 4]);
+  // "Familes" (March) and "Families" are the old name for food boxes.
+  const boxes = row('kitchen food boxes|food boxes');
+  assert.equal(boxes.total, 31);
+  assert.deepEqual(boxes.countedMonths, [3, 4]);
+  assert.equal(r.rows.find((x) => x.key === 'kitchen food boxes|families'), undefined);
   const inkind = row('donations|inkind donations');
   assert.equal(inkind.total, 955);
   assert.equal(inkind.money, true);
@@ -129,4 +131,17 @@ test('stats: a row typed with words in several months gets one note, not one per
   const meals = r.notes.filter((n) => n.rowKey === 'kitchen meals per month|meals served' && /words/.test(n.text));
   assert.equal(meals.length, 1);
   assert.match(meals[0]!.text, /Mar has words after the number \(e\.g\. "16 Meals Per Month"\)/);
+});
+
+test('stats: renamed rows merge, and the page says where the old name was used', () => {
+  const tab = (name: string, rows: string[][]) => ({ name, grid: [H, ['Kitchen (Food Boxes)', '', ''], ...rows] });
+  const r = buildYear([
+    tab('October', [['', 'Families', '73'], ['', 'Individuals', '30']]),
+    tab('November', [['', 'Food Boxes', '31'], ['', 'Snack Bags', '23']]),
+  ], 2026);
+  assert.deepEqual(r.rows.map((x) => `${x.category}=${x.total}`), ['Food Boxes=104', 'Snack Bags=53']);
+  const text = r.notes.map((n) => n.text).join('\n');
+  assert.match(text, /Food Boxes is called "Families" in Oct; it's read as the same row/);
+  assert.match(text, /Snack Bags is called "Individuals" in Oct/);
+  assert.ok(!/numbers only for/.test(text), 'a renamed row is not reported as missing months');
 });

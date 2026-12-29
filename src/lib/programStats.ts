@@ -83,6 +83,11 @@ const ALIASES: Record<string, string> = {
   'ifs|': 'ifs|individuals served',
   // The number of meals cooked sits on the department row ("16 Meals Per Month").
   'kitchen meals per month|': 'kitchen meals per month|meals served',
+  // March–October count food boxes as "Families" and snack bags as "Individuals";
+  // November renamed them. The staff's 2026 year-end totals (287 and 158) are
+  // exactly these rows added together, so they are the same two rows.
+  'kitchen food boxes|families': 'kitchen food boxes|food boxes',
+  'kitchen food boxes|individuals': 'kitchen food boxes|snack bags',
 };
 
 /** Display names for aliased rows that have no category of their own in the sheet. */
@@ -267,6 +272,8 @@ export function buildYear(tabs: SheetTab[], year: number, fallbackYear = year): 
   }
 
   const wordy = new Map<string, { month: number; raw: string }[]>();
+  // How each row is labelled in each month, to say where an alias was used.
+  const spellings = new Map<string, Map<string, { label: string; months: number[] }>>();
   for (const m of months) {
     const p = parsed.get(m)!;
     const name = MONTH_NAMES[m - 1]!;
@@ -282,6 +289,11 @@ export function buildYear(tabs: SheetTab[], year: number, fallbackYear = year): 
         if (r.raw.trim()) notes.push({ level: 'fix', month: m, rowKey: key, text: `${row.department} › ${row.category} appears twice in ${name}; only the first is used.` });
         continue;
       }
+      let spelled = squash(r.category);
+      for (const [re, to] of TYPOS) spelled = spelled.replace(re, to);
+      const sp = spellings.get(key) ?? spellings.set(key, new Map()).get(key)!;
+      const entry = sp.get(spelled) ?? sp.set(spelled, { label: r.category, months: [] }).get(spelled)!;
+      entry.months.push(m);
       const cell = parseValue(r.raw);
       if (!r.raw.trim() && r.category) cell.note = 'Blank. Fill it in, or type 0 if there were none.';
       row.cells[m] = cell;
@@ -292,6 +304,17 @@ export function buildYear(tabs: SheetTab[], year: number, fallbackYear = year): 
       } else if (cell.note) {
         notes.push({ level: 'fix', month: m, rowKey: key, text: `${row.department} › ${row.category}: ${cell.note}` });
       }
+    }
+  }
+
+  for (const [key, sp] of spellings) {
+    if (sp.size < 2) continue;
+    const row = rows.get(key)!;
+    const current = squash(row.category);
+    for (const [spelled, { label, months: ms }] of sp) {
+      if (spelled === current) continue;
+      const where = label ? `called "${label}"` : 'on the department row';
+      notes.push({ level: 'tidy', rowKey: key, text: `${row.department} › ${row.category} is ${where} in ${monthList(ms)}; it's read as the same row. Use "${row.category}" every month.` });
     }
   }
 
