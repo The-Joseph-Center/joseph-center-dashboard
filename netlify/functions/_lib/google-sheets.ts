@@ -147,6 +147,26 @@ export async function sheetGrid(sheetId: string, range: string): Promise<string[
   return rows.map((r) => [...r, ...Array(Math.max(0, width - r.length)).fill('')]);
 }
 
+/**
+ * Several ranges in one request, in the order asked. Used to read every tab of
+ * the stats sheet at once rather than one round trip per month.
+ */
+export async function sheetGrids(sheetId: string, ranges: string[]): Promise<string[][][]> {
+  if (!ranges.length) return [];
+  const token = await accessToken();
+  const qs = ranges.map((r) => `ranges=${encodeURIComponent(r)}`).join('&');
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(sheetId)}/values:batchGet?majorDimension=ROWS&${qs}`,
+    { headers: { Authorization: `Bearer ${token}` } }
+  );
+  const data = await res.json() as { valueRanges?: { values?: unknown[][] }[]; error?: { message: string } };
+  if (!res.ok) throw new Error(data.error?.message ?? `Sheets returned ${res.status}`);
+  return (data.valueRanges ?? []).map((v) => (v.values ?? []).map((r) => r.map((c) => String(c ?? '').trim())));
+}
+
+/** A tab name quoted for A1 notation: 'May ' keeps its space, and a quote is doubled. */
+export const quoteTab = (tab: string) => `'${tab.replace(/'/g, "''")}'`;
+
 const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
 
 /**

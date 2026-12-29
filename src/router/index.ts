@@ -8,6 +8,7 @@ import { storedViewAs } from '@/lib/viewAsSession';
 const DashboardHome = () => import('@/pages/DashboardHome.vue');
 const AnalyticsPage = () => import('@/pages/AnalyticsPage.vue');
 const ReportsPage = () => import('@/pages/ReportsPage.vue');
+const ProgramNumbersPage = () => import('@/pages/ProgramNumbersPage.vue');
 const SupportPage = () => import('@/pages/SupportPage.vue');
 const BillingPage = () => import('@/pages/BillingPage.vue');
 const AccessPage = () => import('@/pages/AccessPage.vue');
@@ -59,6 +60,7 @@ const routes = [
   { path: '/banner', name: 'Banner', component: BannerPage, meta: { capability: 'banners' } },
   { path: '/blog', name: 'Blog', component: BlogEditorPage, meta: { capability: 'content' } },
   { path: '/newsletter', name: 'Newsletter', component: NewsletterPage, meta: { capability: 'newsletter' } },
+  { path: '/numbers', name: 'ProgramNumbers', component: ProgramNumbersPage, meta: { capability: 'programStats' } },
   { path: '/coffee-chat-invite', name: 'CoffeeChatInvite', component: CoffeeChatInvitePage, meta: { capability: 'coffeeChatInvite' } },
   { path: '/story', name: 'PostBrief', component: PostBriefPage, meta: { capability: 'postBrief' } },
   { path: '/story/queue', name: 'PostBriefQueue', component: PostBriefQueuePage, meta: { capability: 'content' } },

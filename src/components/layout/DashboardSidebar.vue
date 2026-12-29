@@ -39,6 +39,7 @@ import {
   BookImage,
   ChevronDown,
   Eye,
+  Calculator,
 } from 'lucide-vue-next';
 import config from '@/config/dashboard';
 import { switchViewAs } from '@/lib/viewAsSession';
@@ -131,6 +132,7 @@ const ALL_NAV: NavItem[] = [
   { to: '/library', label: 'Photo library', icon: BookImage, capability: 'content', section: 'content' },
   { to: '/blog', label: 'Blog', icon: PenLine, capability: 'content', section: 'content' },
   { to: '/newsletter', label: 'Newsletter', icon: Send, capability: 'newsletter', section: 'content' },
+  { to: '/numbers', label: 'Program numbers', icon: Calculator, capability: 'programStats', section: 'content' },
   // The reference you open while writing rather than a place that publishes.
   { to: '/social', label: 'Social cheat sheet', icon: Hash, capability: 'content', section: 'content' },
   { to: '/coffee-chat-invite', label: 'Coffee Chat invite', icon: Mic, capability: 'coffeeChatInvite', section: 'content' },

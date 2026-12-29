@@ -30,6 +30,7 @@ export type Capability =
   | 'taxData'     // year-end giving totals for acknowledgments and the 990
   | 'banners'     // the site-wide notice: closures, hours, announcements
   | 'newsletter'  // build the monthly newsletter
+  | 'programStats' // the year's program numbers, totalled from the monthly stats sheet
   | 'coffeeChatInvite' // invite someone to apply as a Coffee Chat guest
   | 'billing'    // invoices, admin only
   | 'duties'     // read the recurring marketing duties list
@@ -166,6 +167,10 @@ export const RULES: Record<Capability, string[] | '*'> = {
   banners: [DEV, ADMIN_GROUP, 'Operational Director'],
   // Same people who write the blog — it is the same job, done monthly.
   newsletter: [DEV, ADMIN_GROUP, 'Social Media & Content'],
+  // Counts only, no names: the same numbers the newsletter and grant reports
+  // quote. Leadership sees it because the directors are the ones who keep the
+  // monthly sheet consistent, and the page tells them what to tidy.
+  programStats: [DEV, ADMIN_GROUP, 'Executive Director', 'Operational Director', 'Director', 'Social Media & Content'],
   // Deliberately NOT derived from FORM_ACCESS['coffee-chat'], though the two
   // overlap. Reading a guest application and inviting someone to make one are
   // different acts: the first is inbox work, the second sends mail to a person
@@ -229,6 +234,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   taxData: 'Year-end giving totals, donor list and exports',
   banners: 'The site-wide notice banner',
   newsletter: 'Build the monthly newsletter',
+  programStats: 'The year\u2019s program numbers from the monthly stats sheet',
   coffeeChatInvite: 'Invite someone to apply as a Coffee Chat guest',
   duties: 'The recurring marketing duties list',
   dutiesEdit: 'Change a duty\u2019s status',
