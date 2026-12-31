@@ -1,0 +1,20 @@
+{
+  "template": "cta",
+  "post_date": "2027-01-11",
+  "platforms": ["fb", "ig", "li"],
+  "outputs": ["4x5", "1x1"],
+  "status": "verified",
+  "source": {
+    "fact": "ht-hotline",
+    "period": "2026-12-30",
+    "verified_by": "Claude, against the hotline's page",
+    "verified_on": "2026-12-30"
+  },
+  "alt_text": "The Joseph Center graphic: \"Human trafficking can happen here. Know who to contact. Call 1-888-373-7888 or text 233733.\" humantraffickinghotline.org",
+  "data": {
+    "headline": "Human trafficking can happen here",
+    "subline": "Know who to contact.",
+    "action_line": "Call 1-888-373-7888\nor text 233733",
+    "footer_url": "humantraffickinghotline.org"
+  }
+}

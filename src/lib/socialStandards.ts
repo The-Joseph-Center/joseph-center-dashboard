@@ -530,6 +530,16 @@ export const FACTS: Fact[] = [
       'never "4,477 in 2026". Replace when January and February are found.',
   },
   {
+    id: 'ht-hotline',
+    claim: 'National Human Trafficking Hotline: call 1-888-373-7888 or text 233733, 24/7',
+    confidence: 'verified',
+    source: 'https://humantraffickinghotline.org/report-trafficking (both numbers listed exactly; advocates available 24/7)',
+    verifiedOn: '2026-12-30',
+    note:
+      'A national line, not a Joseph Center program. If someone is in immediate ' +
+      'danger, the page says to call 911. Re-check the page before reusing.',
+  },
+  {
     id: 'funding-model',
     claim: '100% community and foundation funded, with no government grants',
     confidence: 'verified',

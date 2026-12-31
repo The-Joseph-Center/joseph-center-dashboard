@@ -17,7 +17,7 @@ export type TemplateId = 'stat' | 'statement' | 'cta';
 export const TEMPLATE_FIELDS: Record<TemplateId, { required: string[]; optional: string[] }> = {
   stat: { required: ['figure', 'label', 'footer_url'], optional: ['figure_prefix', 'tagline'] },
   statement: { required: ['headline', 'footer_url'], optional: ['subline'] },
-  cta: { required: ['headline', 'action_line', 'footer_url'], optional: [] },
+  cta: { required: ['headline', 'action_line', 'footer_url'], optional: ['subline'] },
 };
 
 export interface CardSource {

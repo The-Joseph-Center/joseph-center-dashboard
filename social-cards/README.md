@@ -33,7 +33,7 @@ A newline (`\n`) in any text forces a line break, for example between two senten
 |---|---|---|
 | `stat` | `figure_prefix` (optional), `figure`, `label`, `tagline` (optional), `footer_url` | One big number |
 | `statement` | `headline` (14 words or fewer), `subline` (optional), `footer_url` | One sentence |
-| `cta` | `headline`, `action_line`, `footer_url` | Follow / give / volunteer closer |
+| `cta` | `headline`, `action_line`, `footer_url`; optional `subline` (a short line between the rule and the action) | Follow / give / volunteer closer |
 
 Templates live in `_templates/`: one HTML file each, sharing `base.css`. Sizes per ratio are in `scripts/social-cards/render.ts`.
 

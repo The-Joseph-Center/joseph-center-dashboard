@@ -161,6 +161,10 @@ function fonts(): string {
   return fontCss;
 }
 
+/** Phone numbers and other hyphenated digit runs never break across lines ("1-" / "888-373-7888"). */
+function keepNumbersWhole(html: string): string {
+  return html.replace(/\d[\d-]{5,}\d/g, (m) => (m.includes('-') ? `<span style="white-space:nowrap">${m}</span>` : m));
+}
 function pageHtml(job: RenderJob): string {
   const { width, height } = RATIO_SIZE[job.ratio];
   const s = SIZES[job.ratio];
@@ -174,7 +178,7 @@ function pageHtml(job: RenderJob): string {
   const values: Record<string, string> = { ...job.data };
   const logo = dataUrl(LOGO, 'image/png');
   // A newline in the JSON forces a line break, e.g. between two sentences.
-  body = body.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (k === 'logo' ? logo : esc(values[k] ?? '').replace(/\n/g, '<br>')));
+  body = body.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (k === 'logo' ? logo : keepNumbersWhole(esc(values[k] ?? '')).replace(/\n/g, '<br>')));
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>${fonts()}\n:root{${vars}}\n${readFileSync(join(TEMPLATES, 'base.css'), 'utf8')}</style></head><body>${body}</body></html>`;
 }
 
